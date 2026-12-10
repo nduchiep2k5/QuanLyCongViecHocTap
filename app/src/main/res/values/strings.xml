@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">Quản lý học tập</string>
+    <string name="home_title">Quản lý công việc học tập</string>
+    <string name="home_subtitle">Một nơi để sắp xếp môn học, nhiệm vụ và kế hoạch mỗi ngày.</string>
+    <string name="overview_title">Tổng quan</string>
+    <string name="stat_subjects">Môn học</string>
+    <string name="stat_tasks">Nhiệm vụ</string>
+    <string name="stat_steps">Bước</string>
+    <string name="stat_plan_entries">Lịch</string>
+    <string name="home_sections_title">Bắt đầu từ một khu vực</string>
+    <string name="home_sections_subtitle">Chọn nội dung bạn muốn xem</string>
+    <string name="section_subject_title">Quản lý môn học</string>
+    <string name="section_subject_description">Tập hợp các môn học và thông tin cần theo dõi trong học kỳ.</string>
+    <string name="section_tasks_title">Quản lý nhiệm vụ</string>
+    <string name="section_tasks_description">Ghi nhận bài tập, đồ án và những việc cần hoàn thành.</string>
+    <string name="section_progress_title">Các bước và tiến độ</string>
+    <string name="section_progress_description">Chia nhiệm vụ thành từng bước nhỏ và theo dõi tiến độ.</string>
+    <string name="section_plan_title">Đề xuất kế hoạch, tổng quan</string>
+    <string name="section_plan_description">Xem lịch học tập và phân bổ thời gian cho các nhiệm vụ.</string>
+    <string name="section_reminders_title">Nhắc việc và hạn nộp</string>
+    <string name="section_reminders_description">Theo dõi các mốc thời gian và hạn nộp sắp tới.</string>
+    <string name="section_number">KHU VỰC %1$02d</string>
+    <string name="section_back">←  Trang chủ</string>
+    <string name="section_placeholder_title">Màn hình khởi tạo</string>
+    <string name="section_placeholder_body">Khu vực này đã sẵn sàng. Các chức năng chi tiết sẽ được bổ sung ở giai đoạn tiếp theo.</string>
+    <string name="home_card_subjects_description">Danh sách môn học</string>
+    <string name="home_card_tasks_description">Bài tập và việc cần làm</string>
+    <string name="home_card_progress_description">Theo dõi từng bước</string>
+    <string name="home_card_plan_description">Lịch và phân bổ thời gian</string>
+    <string name="home_card_reminders_description">Mốc thời gian quan trọng</string>
+</resources>

@@ -1,0 +1,44 @@
+package com.example.quanlycongviechoctap
+
+import android.os.Bundle
+import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import com.example.quanlycongviechoctap.ui.AppSection
+import com.example.quanlycongviechoctap.ui.home.HomeFragment
+import com.example.quanlycongviechoctap.ui.section.SectionFragment
+
+interface SectionNavigator {
+    fun openSection(section: AppSection)
+}
+
+class MainActivity : AppCompatActivity(), SectionNavigator {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContentView(R.layout.activity_main)
+
+        val root = findViewById<android.view.View>(R.id.main)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            insets
+        }
+
+        if (savedInstanceState == null) {
+            supportFragmentManager.beginTransaction()
+                .setReorderingAllowed(true)
+                .replace(R.id.fragment_container, HomeFragment())
+                .commit()
+        }
+    }
+
+    override fun openSection(section: AppSection) {
+        supportFragmentManager.beginTransaction()
+            .setReorderingAllowed(true)
+            .replace(R.id.fragment_container, SectionFragment.newInstance(section))
+            .addToBackStack(section.name)
+            .commit()
+    }
+}
