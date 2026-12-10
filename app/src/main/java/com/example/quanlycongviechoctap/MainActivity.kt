@@ -9,13 +9,23 @@ import com.example.quanlycongviechoctap.ui.AppSection
 import com.example.quanlycongviechoctap.ui.home.HomeFragment
 import com.example.quanlycongviechoctap.ui.subjects.SubjectsFragment
 import com.example.quanlycongviechoctap.ui.tasks.TasksFragment
+import com.example.quanlycongviechoctap.ui.progress.StepsProgressFragment
 import com.example.quanlycongviechoctap.ui.section.SectionFragment
 
 interface SectionNavigator {
     fun openSection(section: AppSection)
+    fun openTaskProgress(taskId: Long)
 }
 
 class MainActivity : AppCompatActivity(), SectionNavigator {
+    override fun openTaskProgress(taskId: Long) {
+        supportFragmentManager.beginTransaction()
+            .setReorderingAllowed(true)
+            .replace(R.id.fragment_container, StepsProgressFragment.newInstance(taskId))
+            .addToBackStack(AppSection.PROGRESS.name)
+            .commit()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -40,6 +50,7 @@ class MainActivity : AppCompatActivity(), SectionNavigator {
         val destination = when (section) {
             AppSection.SUBJECTS -> SubjectsFragment()
             AppSection.TASKS -> TasksFragment()
+            AppSection.PROGRESS -> StepsProgressFragment()
             else -> SectionFragment.newInstance(section)
         }
         supportFragmentManager.beginTransaction()

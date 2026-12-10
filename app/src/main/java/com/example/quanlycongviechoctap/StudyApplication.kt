@@ -8,6 +8,7 @@ class StudyApplication : Application() {
     val repository: StudyRepository by lazy {
         val database = StudyDatabase.getDatabase(this)
         StudyRepository(
+            database = database,
             subjectDao = database.subjectDao(),
             taskDao = database.taskDao(),
             stepDao = database.stepDao(),

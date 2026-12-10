@@ -8,8 +8,14 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface StepDao {
-    @Query("SELECT * FROM steps WHERE taskId = :taskId ORDER BY position")
+    @Query("SELECT * FROM steps WHERE taskId = :taskId ORDER BY position, id")
     fun observeByTask(taskId: Long): Flow<List<StepEntity>>
+
+    @Query("SELECT * FROM steps WHERE taskId = :taskId ORDER BY position, id")
+    suspend fun getByTask(taskId: Long): List<StepEntity>
+
+    @Query("SELECT * FROM steps WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): StepEntity?
 
     @Query("SELECT COUNT(*) FROM steps")
     fun observeCount(): Flow<Int>

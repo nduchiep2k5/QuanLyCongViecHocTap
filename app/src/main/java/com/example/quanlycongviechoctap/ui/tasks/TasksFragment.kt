@@ -10,6 +10,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
@@ -18,6 +19,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.quanlycongviechoctap.R
+import com.example.quanlycongviechoctap.SectionNavigator
+import com.example.quanlycongviechoctap.ui.progress.formatTaskProgress
+import com.example.quanlycongviechoctap.data.TaskProgressSummary
 import com.example.quanlycongviechoctap.data.local.entity.SubjectEntity
 import com.example.quanlycongviechoctap.data.local.entity.TaskEntity
 import com.example.quanlycongviechoctap.ui.StudyViewModel
@@ -64,16 +68,19 @@ class TasksFragment : Fragment() {
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(studyViewModel.tasks, studyViewModel.subjects) { tasks, subjects ->
-                    tasks to subjects
-                }.collect { (tasks, subjects) ->
-                    renderTasks(tasks, subjects)
+                combine(studyViewModel.taskProgress, studyViewModel.subjects) { progress, subjects ->
+                    progress to subjects
+                }.collect { (progress, subjects) ->
+                    renderTasks(progress, subjects)
                 }
             }
         }
     }
 
-    private fun renderTasks(tasks: List<TaskEntity>, subjects: List<SubjectEntity>) {
+    private fun renderTasks(
+        summaries: List<TaskProgressSummary>,
+        subjects: List<SubjectEntity>
+    ) {
         taskList.removeAllViews()
         addTaskButton.isEnabled = subjects.isNotEmpty()
 
@@ -84,11 +91,12 @@ class TasksFragment : Fragment() {
                 else -> R.string.tasks_empty_message
             }
         )
-        emptyState.visibility = if (tasks.isEmpty()) View.VISIBLE else View.GONE
-        taskScroll.visibility = if (tasks.isEmpty()) View.GONE else View.VISIBLE
+        emptyState.visibility = if (summaries.isEmpty()) View.VISIBLE else View.GONE
+        taskScroll.visibility = if (summaries.isEmpty()) View.GONE else View.VISIBLE
 
         val subjectsById = subjects.associateBy(SubjectEntity::id)
-        tasks.forEach { task ->
+        summaries.forEach { summary ->
+            val task = summary.task
             val subject = subjectsById[task.subjectId]
             val item = layoutInflater.inflate(R.layout.item_task, taskList, false)
             item.findViewById<TextView>(R.id.task_title).text = task.title
@@ -98,9 +106,16 @@ class TasksFragment : Fragment() {
                 getString(R.string.task_due_inline, formatDateTime(task.dueAtMillis))
             item.findViewById<TextView>(R.id.task_priority).text =
                 getString(priorityLabel(task.priority))
+            item.findViewById<TextView>(R.id.task_progress).text =
+                requireContext().formatTaskProgress(summary.progress)
+            item.findViewById<ProgressBar>(R.id.task_progress_bar).progress =
+                summary.progress.percent
 
             item.setOnClickListener {
-                showTaskDetails(task, subject?.subjectName ?: getString(R.string.task_subject_unknown))
+                showTaskDetails(
+                    summary,
+                    subject?.subjectName ?: getString(R.string.task_subject_unknown)
+                )
             }
             item.findViewById<TextView>(R.id.task_edit).setOnClickListener {
                 showTaskEditor(task, subjects)
@@ -299,7 +314,8 @@ class TasksFragment : Fragment() {
         dialog.show()
     }
 
-    private fun showTaskDetails(task: TaskEntity, subjectName: String) {
+    private fun showTaskDetails(summary: TaskProgressSummary, subjectName: String) {
+        val task = summary.task
         val details = layoutInflater.inflate(R.layout.dialog_task_details, null)
         details.findViewById<TextView>(R.id.task_detail_subject).text =
             getString(R.string.task_detail_subject, subjectName)
@@ -307,12 +323,17 @@ class TasksFragment : Fragment() {
             getString(priorityLabel(task.priority))
         details.findViewById<TextView>(R.id.task_detail_due).text =
             getString(R.string.task_detail_due, formatDateTime(task.dueAtMillis))
+        details.findViewById<TextView>(R.id.task_detail_progress).text =
+            getString(R.string.task_detail_progress, requireContext().formatTaskProgress(summary.progress))
         details.findViewById<TextView>(R.id.task_detail_description).text =
             task.description.ifBlank { getString(R.string.task_no_description) }
 
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(task.title)
             .setView(details)
+            .setNeutralButton(R.string.task_manage_steps) { _, _ ->
+                (activity as? SectionNavigator)?.openTaskProgress(task.id)
+            }
             .setPositiveButton(R.string.action_close, null)
             .show()
     }

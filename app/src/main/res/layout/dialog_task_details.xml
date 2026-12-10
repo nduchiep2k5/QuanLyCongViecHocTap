@@ -32,6 +32,14 @@
         android:textSize="14sp" />
 
     <TextView
+        android:id="@+id/task_detail_progress"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:textColor="@color/brand_primary"
+        android:textSize="14sp" />
+
+    <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"

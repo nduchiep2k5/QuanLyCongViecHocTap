@@ -1,5 +1,7 @@
 package com.example.quanlycongviechoctap.data
 
+import androidx.room.withTransaction
+import com.example.quanlycongviechoctap.data.local.StudyDatabase
 import com.example.quanlycongviechoctap.data.local.dao.PlanEntryDao
 import com.example.quanlycongviechoctap.data.local.dao.StepDao
 import com.example.quanlycongviechoctap.data.local.dao.SubjectDao
@@ -10,6 +12,7 @@ import com.example.quanlycongviechoctap.data.local.entity.SubjectEntity
 import com.example.quanlycongviechoctap.data.local.entity.TaskEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 
 data class StudyOverview(
     val subjectCount: Int = 0,
@@ -19,11 +22,14 @@ data class StudyOverview(
 )
 
 class StudyRepository(
+    private val database: StudyDatabase,
     private val subjectDao: SubjectDao,
     private val taskDao: TaskDao,
     private val stepDao: StepDao,
     private val planEntryDao: PlanEntryDao
 ) {
+    private val progressCalculator = TaskProgressCalculator()
+
     fun observeOverview(): Flow<StudyOverview> = combine(
         subjectDao.observeCount(),
         taskDao.observeCount(),
@@ -45,13 +51,116 @@ class StudyRepository(
     fun observeSteps(taskId: Long) = stepDao.observeByTask(taskId)
     fun observePlanEntries(taskId: Long) = planEntryDao.observeByTask(taskId)
 
+    fun observeTaskProgress(): Flow<List<TaskProgressSummary>> =
+        taskDao.observeWithSteps().map { tasks ->
+            tasks.map { (task, steps) ->
+                TaskProgressSummary(task, progressCalculator.calculate(task, steps))
+            }
+        }
+
     suspend fun saveSubject(subject: SubjectEntity) = subjectDao.save(subject)
-    suspend fun saveTask(task: TaskEntity) = taskDao.save(task)
-    suspend fun saveStep(step: StepEntity) = stepDao.save(step)
+
+    suspend fun saveTask(task: TaskEntity) {
+        database.withTransaction {
+            // An editor may hold an old status. Preserve the latest completion state.
+            val current = if (task.id > 0L) {
+                taskDao.getById(task.id) ?: return@withTransaction
+            } else {
+                task.copy(status = TaskStatus.TODO)
+            }
+            val status = progressCalculator.statusAfterStepChange(
+                current, stepDao.getByTask(task.id)
+            )
+            taskDao.save(task.copy(status = status))
+        }
+    }
+
     suspend fun savePlanEntry(planEntry: PlanEntryEntity) = planEntryDao.save(planEntry)
+
+    suspend fun saveStep(step: StepEntity) {
+        if (step.title.isBlank()) return
+        database.withTransaction {
+            val task = taskDao.getById(step.taskId) ?: return@withTransaction
+            val existing = if (step.id > 0L) {
+                stepDao.getById(step.id) ?: return@withTransaction
+            } else null
+            if (existing != null && existing.taskId != task.id) return@withTransaction
+
+            val orderedSteps = stepDao.getByTask(task.id)
+            val savedStep = if (existing == null) {
+                StepEntity(
+                    taskId = task.id,
+                    title = step.title.trim(),
+                    position = (orderedSteps.maxOfOrNull { it.position } ?: -1) + 1
+                )
+            } else {
+                existing.copy(title = step.title.trim())
+            }
+            stepDao.save(savedStep)
+            refreshTaskStatus(task.id)
+        }
+    }
+
+    suspend fun setStepCompleted(stepId: Long, completed: Boolean) {
+        database.withTransaction {
+            val step = stepDao.getById(stepId) ?: return@withTransaction
+            stepDao.save(step.copy(isCompleted = completed))
+            refreshTaskStatus(step.taskId)
+        }
+    }
+
+    suspend fun deleteStep(stepId: Long) {
+        database.withTransaction {
+            val step = stepDao.getById(stepId) ?: return@withTransaction
+            stepDao.deleteById(stepId)
+            normalizeStepPositions(step.taskId)
+            refreshTaskStatus(step.taskId)
+        }
+    }
+
+    suspend fun moveStep(stepId: Long, direction: Int) {
+        database.withTransaction {
+            val step = stepDao.getById(stepId) ?: return@withTransaction
+            val steps = stepDao.getByTask(step.taskId).toMutableList()
+            val currentIndex = steps.indexOfFirst { it.id == stepId }
+            if (currentIndex < 0) return@withTransaction
+
+            val targetIndex = (currentIndex + direction).coerceIn(0, steps.lastIndex)
+            if (targetIndex == currentIndex) return@withTransaction
+
+            val moved = steps.removeAt(currentIndex)
+            steps.add(targetIndex, moved)
+            steps.forEachIndexed { index, item ->
+                if (item.position != index) stepDao.save(item.copy(position = index))
+            }
+            refreshTaskStatus(step.taskId)
+        }
+    }
+
+    suspend fun setTaskManuallyCompleted(taskId: Long, completed: Boolean): Boolean =
+        database.withTransaction {
+            val task = taskDao.getById(taskId) ?: return@withTransaction false
+            if (stepDao.getByTask(taskId).isNotEmpty()) return@withTransaction false
+            taskDao.updateStatus(
+                taskId,
+                if (completed) TaskStatus.COMPLETED else TaskStatus.TODO
+            )
+            true
+        }
+
+    private suspend fun refreshTaskStatus(taskId: Long) {
+        val task = taskDao.getById(taskId) ?: return
+        val steps = stepDao.getByTask(taskId)
+        taskDao.updateStatus(taskId, progressCalculator.statusAfterStepChange(task, steps))
+    }
+
+    private suspend fun normalizeStepPositions(taskId: Long) {
+        stepDao.getByTask(taskId).forEachIndexed { index, step ->
+            if (step.position != index) stepDao.save(step.copy(position = index))
+        }
+    }
 
     suspend fun deleteSubject(id: Long) = subjectDao.deleteById(id)
     suspend fun deleteTask(id: Long) = taskDao.deleteById(id)
-    suspend fun deleteStep(id: Long) = stepDao.deleteById(id)
     suspend fun deletePlanEntry(id: Long) = planEntryDao.deleteById(id)
 }
