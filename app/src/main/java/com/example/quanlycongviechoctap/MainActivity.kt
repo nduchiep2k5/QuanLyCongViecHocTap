@@ -8,6 +8,7 @@ import androidx.core.view.WindowInsetsCompat
 import com.example.quanlycongviechoctap.ui.AppSection
 import com.example.quanlycongviechoctap.ui.home.HomeFragment
 import com.example.quanlycongviechoctap.ui.subjects.SubjectsFragment
+import com.example.quanlycongviechoctap.ui.tasks.TasksFragment
 import com.example.quanlycongviechoctap.ui.section.SectionFragment
 
 interface SectionNavigator {
@@ -36,10 +37,10 @@ class MainActivity : AppCompatActivity(), SectionNavigator {
     }
 
     override fun openSection(section: AppSection) {
-        val destination = if (section == AppSection.SUBJECTS) {
-            SubjectsFragment()
-        } else {
-            SectionFragment.newInstance(section)
+        val destination = when (section) {
+            AppSection.SUBJECTS -> SubjectsFragment()
+            AppSection.TASKS -> TasksFragment()
+            else -> SectionFragment.newInstance(section)
         }
         supportFragmentManager.beginTransaction()
             .setReorderingAllowed(true)

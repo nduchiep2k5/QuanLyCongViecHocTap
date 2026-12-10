@@ -39,6 +39,7 @@ class StudyRepository(
     }
 
     fun observeSubjects() = subjectDao.observeAll()
+    fun observeAllTasks() = taskDao.observeAll()
     fun observeTasks(subjectId: Long) = taskDao.observeBySubject(subjectId)
     suspend fun countTasksForSubject(subjectId: Long) = taskDao.countBySubject(subjectId)
     fun observeSteps(taskId: Long) = stepDao.observeByTask(taskId)

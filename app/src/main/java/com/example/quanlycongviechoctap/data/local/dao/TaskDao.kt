@@ -8,6 +8,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TaskDao {
+    @Query("SELECT * FROM tasks ORDER BY dueAtMillis IS NULL, dueAtMillis ASC, id DESC")
+    fun observeAll(): Flow<List<TaskEntity>>
+
     @Query("SELECT * FROM tasks WHERE subjectId = :subjectId ORDER BY dueAtMillis")
     fun observeBySubject(subjectId: Long): Flow<List<TaskEntity>>
 
