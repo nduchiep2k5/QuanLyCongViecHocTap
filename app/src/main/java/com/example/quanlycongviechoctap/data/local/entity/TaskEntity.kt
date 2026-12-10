@@ -24,5 +24,7 @@ data class TaskEntity(
     val description: String = "",
     val dueAtMillis: Long? = null,
     val priority: Int = 0,
-    val status: String = "TODO"
+    val status: String = "TODO",
+    val reminderMinutes: Int? = null,
+    val notifiedReminderKey: String? = null
 )

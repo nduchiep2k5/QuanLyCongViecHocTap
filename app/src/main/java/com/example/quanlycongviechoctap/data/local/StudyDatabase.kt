@@ -17,7 +17,7 @@ import com.example.quanlycongviechoctap.data.local.entity.TaskEntity
 
 @Database(
     entities = [SubjectEntity::class, TaskEntity::class, StepEntity::class, PlanEntryEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class StudyDatabase : RoomDatabase() {
@@ -36,7 +36,14 @@ abstract class StudyDatabase : RoomDatabase() {
                     context.applicationContext,
                     StudyDatabase::class.java,
                     "study_planner.db"
-                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
+            }
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tasks ADD COLUMN reminderMinutes INTEGER")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN notifiedReminderKey TEXT")
             }
         }
 

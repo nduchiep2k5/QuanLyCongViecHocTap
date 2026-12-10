@@ -133,4 +133,22 @@
     <string name="plan_saved">Đã lưu đề xuất. Bạn có thể xem lại trong mục Kế hoạch đã lưu.</string>
     <string name="plan_stale">Dữ liệu nhiệm vụ đã thay đổi hoặc hạn nộp đã qua. Hãy tạo lại đề xuất trước khi lưu.</string>
     <string name="plan_step_item">• %1$s</string>
+    <string name="reminder_channel">Nhắc việc và hạn nộp</string>
+    <string name="reminder_notification_due">Hạn nộp: %1$s</string>
+    <string name="reminder_label">Thông báo nhắc trước hạn</string>
+    <string name="reminder_off">Không nhắc</string>
+    <string name="reminder_24h">Trước 24 giờ</string>
+    <string name="reminder_1h">Trước 1 giờ</string>
+    <string name="reminder_upcoming">Sắp đến hạn</string>
+    <string name="reminder_overdue">Quá hạn</string>
+    <string name="reminder_empty">Không có nhiệm vụ trong nhóm này.</string>
+    <string name="reminder_help">Các nhiệm vụ chưa hoàn thành, xếp theo hạn nộp. Sắp đến hạn gồm mọi hạn nộp trong tương lai. Chạm nhiệm vụ để cập nhật tiến độ.</string>
+    <string name="reminder_timing_help">Thông báo có thể đến muộn tùy hệ thống. Nếu đã qua mốc nhắc nhưng chưa đến hạn, sẽ nhắc khi có thể. Không gửi khi đã quá hạn.</string>
+    <string name="reminder_permission_enabled">Thông báo đang bật. Chọn thời gian nhắc khi thêm hoặc sửa nhiệm vụ.</string>
+    <string name="reminder_permission_disabled">Thông báo đang tắt. Danh sách hạn nộp vẫn hoạt động bình thường.</string>
+    <string name="reminder_permission_action">Bật / cài đặt thông báo</string>
+    <string name="reminder_edit">Thêm / sửa nhiệm vụ và lịch nhắc</string>
+    <string name="reminder_task_row">%1$s
+%2$s · %3$s
+Nhắc: %4$s</string>
 </resources>

@@ -10,7 +10,6 @@ import com.example.quanlycongviechoctap.ui.home.HomeFragment
 import com.example.quanlycongviechoctap.ui.subjects.SubjectsFragment
 import com.example.quanlycongviechoctap.ui.tasks.TasksFragment
 import com.example.quanlycongviechoctap.ui.progress.StepsProgressFragment
-import com.example.quanlycongviechoctap.ui.section.SectionFragment
 import com.example.quanlycongviechoctap.ui.plan.StudyPlanFragment
 
 interface SectionNavigator {
@@ -44,7 +43,13 @@ class MainActivity : AppCompatActivity(), SectionNavigator {
                 .setReorderingAllowed(true)
                 .replace(R.id.fragment_container, HomeFragment())
                 .commit()
+            if (intent.getBooleanExtra("open_reminders", false)) openSection(AppSection.REMINDERS)
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        (application as StudyApplication).refreshReminders()
     }
 
     override fun openSection(section: AppSection) {
@@ -53,7 +58,7 @@ class MainActivity : AppCompatActivity(), SectionNavigator {
             AppSection.TASKS -> TasksFragment()
             AppSection.PROGRESS -> StepsProgressFragment()
             AppSection.PLAN -> StudyPlanFragment()
-            else -> SectionFragment.newInstance(section)
+            AppSection.REMINDERS -> com.example.quanlycongviechoctap.ui.reminders.RemindersFragment()
         }
         supportFragmentManager.beginTransaction()
             .setReorderingAllowed(true)

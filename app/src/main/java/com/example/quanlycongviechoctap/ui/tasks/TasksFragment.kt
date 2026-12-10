@@ -4,6 +4,7 @@ import android.app.AlertDialog
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.os.Bundle
+import androidx.core.content.edit
 import android.text.format.DateFormat as AndroidDateFormat
 import android.view.LayoutInflater
 import android.view.View
@@ -38,6 +39,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 class TasksFragment : Fragment() {
+    private val notificationPermission = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        (requireActivity().application as com.example.quanlycongviechoctap.StudyApplication).refreshReminders()
+        if (!granted) android.widget.Toast.makeText(requireContext(),
+            R.string.reminder_permission_disabled, android.widget.Toast.LENGTH_LONG).show()
+    }
     private val studyViewModel: StudyViewModel by activityViewModels()
 
     private lateinit var taskList: LinearLayout
@@ -148,6 +156,12 @@ class TasksFragment : Fragment() {
         val timeButton = dialogView.findViewById<MaterialButton>(R.id.task_time_button)
         val dateError = dialogView.findViewById<TextView>(R.id.task_date_error)
         val timeError = dialogView.findViewById<TextView>(R.id.task_time_error)
+
+        val reminderInput = dialogView.findViewById<android.widget.Spinner>(R.id.task_reminder_input)
+        val reminderOptions = listOf<Int?>(null, 1440, 60)
+        reminderInput.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item,
+            listOf(getString(R.string.reminder_off), getString(R.string.reminder_24h), getString(R.string.reminder_1h)))
+        reminderInput.setSelection(reminderOptions.indexOf(task?.reminderMinutes).coerceAtLeast(0))
 
         var selectedSubjectId: Long? = task?.subjectId
         val subjectNames = subjects.map(SubjectEntity::subjectName)
@@ -301,11 +315,20 @@ class TasksFragment : Fragment() {
                         description = descriptionInput.text?.toString().orEmpty(),
                         dueAtMillis = dueAtMillis,
                         priority = selectedPriority,
-                        status = task?.status ?: "TODO"
+                        status = task?.status ?: "TODO",
+                        reminderMinutes = reminderOptions[reminderInput.selectedItemPosition]
                     )
                 )
                 if (saved) {
                     dialog.dismiss()
+                    if (reminderOptions[reminderInput.selectedItemPosition] != null && android.os.Build.VERSION.SDK_INT >= 33 &&
+                        androidx.core.content.ContextCompat.checkSelfPermission(requireContext(), android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        val prefs = requireContext().getSharedPreferences("reminder_permission", 0)
+                        if (!prefs.getBoolean("asked", false)) {
+                            prefs.edit { putBoolean("asked", true) }
+                            notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        } else android.widget.Toast.makeText(requireContext(), R.string.reminder_permission_disabled, android.widget.Toast.LENGTH_LONG).show()
+                    }
                 } else {
                     titleLayout.error = getString(R.string.task_title_required)
                 }

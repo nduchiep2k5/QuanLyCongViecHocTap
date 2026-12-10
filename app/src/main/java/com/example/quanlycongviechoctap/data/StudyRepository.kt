@@ -73,7 +73,10 @@ class StudyRepository(
             val status = progressCalculator.statusAfterStepChange(
                 current, stepDao.getByTask(task.id)
             )
-            taskDao.save(task.copy(status = status))
+            val sameReminder = current.dueAtMillis == task.dueAtMillis &&
+                current.reminderMinutes == task.reminderMinutes
+            taskDao.save(task.copy(status = status,
+                notifiedReminderKey = if (sameReminder) current.notifiedReminderKey else null))
         }
     }
 
