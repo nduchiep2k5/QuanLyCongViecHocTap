@@ -49,3 +49,24 @@ Thời gian nhắc là thời điểm sớm nhất, không bảo đảm chính x
 8. Giữ dữ liệu rồi nâng cấp bản cũ bằng `adb install -r app/build/outputs/apk/debug/app-debug.apk` để kiểm tra migration. Không dùng Clear data/uninstall khi thử giữ dữ liệu.
 
 Kiểm thử `ReminderPolicyTest` bao phủ mốc 24 giờ, chạy muộn, quá hạn, hoàn thành, tắt nhắc và chống gửi lặp. `RemindersTest` chạy với Room và WorkManager thật trên máy ảo, kiểm tra thay lịch, hủy theo tiến độ, xóa nhiệm vụ, xóa dây chuyền và worker có dữ liệu cũ.
+
+## Tổng quan và tìm kiếm
+
+Từ Trang chủ chọn **Đề xuất kế hoạch, tổng quan** để mở **Tổng quan học tập**. Nút **Đề xuất kế hoạch** bên trong vẫn mở chức năng lập kế hoạch hiện có. Trang chủ tiếp tục là màn hình gốc duy nhất; không có thông tin tên/mã thành viên.
+
+- Bốn số đếm luôn tính trên **toàn bộ nhiệm vụ**: chưa xong, đã xong, sắp đến hạn trong 24 giờ tới, quá hạn. Hai nhóm hạn chỉ tính nhiệm vụ chưa xong. Đúng thời điểm hạn nộp được tính là quá hạn. Nhiệm vụ không có hạn vẫn được tính vào chưa/đã xong nhưng không vào hai nhóm hạn.
+- Hiển thị tối đa 5 nhiệm vụ chưa xong có hạn tương lai gần nhất, theo hạn tăng dần; không bao gồm nhiệm vụ đã quá hạn. Chạm nhiệm vụ để quản lý bước và cập nhật tiến độ.
+- Tìm theo tiêu đề, không phân biệt hoa/thường hoặc dấu tiếng Việt; kết hợp đồng thời môn học, mức ưu tiên và trạng thái. Trạng thái gồm tất cả, chưa xong, chưa bắt đầu, đang thực hiện, đã xong, sắp đến hạn và quá hạn. Kết quả có hạn xếp tăng dần, nhiệm vụ chưa có hạn nằm cuối.
+- Bộ lọc chỉ áp dụng vào danh sách kết quả tìm kiếm; không đổi các số đếm tổng và danh sách 5 nhiệm vụ gần hạn. Có nút xóa toàn bộ bộ lọc và hướng dẫn riêng khi chưa có dữ liệu hoặc không tìm thấy kết quả. Giữ lựa chọn khi quay lại màn hình hoặc tạo lại Activity.
+- Dữ liệu cập nhật từ Room khi sửa nhiệm vụ, hoàn thành/bỏ hoàn thành bước, hoàn thành thủ công hoặc xóa dữ liệu. Mốc hạn được tính lại mỗi 15 giây khi màn hình đang mở và khi quay lại. Không thêm cột hoặc lưu trạng thái quá hạn trùng lặp.
+
+### Kiểm tra Tổng quan trên máy ảo
+
+1. Run module `app`, mở Trang chủ → **Đề xuất kế hoạch, tổng quan**. Với dữ liệu trống, kiểm tra bốn số 0 và hướng dẫn thêm môn học/nhiệm vụ.
+2. Tạo nhiệm vụ A có hạn trong một giờ, nhiệm vụ B có hạn hôm qua và nhiệm vụ C đã hoàn thành. Kiểm tra chưa xong +2, đã xong +1, sắp đến hạn +1, quá hạn +1 so với số liệu trước khi tạo.
+3. Thêm bước cho A rồi hoàn thành bước cuối: chưa xong giảm 1, đã xong tăng 1, sắp đến hạn giảm 1. Bỏ hoàn thành một bước thì các số trở lại. Nếu mới hoàn thành một phần số bước, nhiệm vụ vẫn thuộc nhóm chưa xong.
+4. Hoàn thành thủ công B khi không có bước: quá hạn và chưa xong giảm 1, đã xong tăng 1. Nhiệm vụ đã xong không bị tính quá hạn dù hạn đã qua.
+5. Tìm tiêu đề có dấu/không dấu, chọn đồng thời môn học, ưu tiên và trạng thái; thử không có kết quả, xóa bộ lọc và xoay màn hình. Các số tổng không đổi khi lọc.
+6. Mở **Đề xuất kế hoạch**, quay lại Tổng quan rồi quay lại Trang chủ. Kiểm tra luồng cũ vẫn hoạt động.
+
+`DashboardCalculatorTest` bao phủ ranh giới thời gian, dữ liệu trống, nhiệm vụ không hạn, hoàn thành, sắp xếp/giới hạn 5 nhiệm vụ và kết hợp bộ lọc. `DashboardUiTest` kiểm tra số đếm trực tiếp sau thay đổi bước/nhiệm vụ, tìm không dấu, kết hợp bộ lọc, tạo lại Activity và điều hướng.

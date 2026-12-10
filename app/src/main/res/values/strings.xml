@@ -151,4 +151,27 @@
     <string name="reminder_task_row">%1$s
 %2$s · %3$s
 Nhắc: %4$s</string>
+    <string name="dashboard_title">Tổng quan học tập</string>
+    <string name="dashboard_scope">Số liệu của tất cả nhiệm vụ. Sắp đến hạn: trong 24 giờ tới; quá hạn: đã đến hạn và chưa hoàn thành.</string>
+    <string name="dashboard_pending">Chưa xong</string>
+    <string name="dashboard_completed">Đã xong</string>
+    <string name="dashboard_plan">Đề xuất kế hoạch</string>
+    <string name="dashboard_nearest">5 nhiệm vụ gần hạn nhất</string>
+    <string name="dashboard_nearest_hint">Nhiệm vụ chưa xong có hạn trong tương lai, không áp dụng bộ lọc bên dưới.</string>
+    <string name="dashboard_no_nearest">Không có nhiệm vụ chưa xong với hạn nộp trong tương lai.</string>
+    <string name="dashboard_search_title">Tìm nhiệm vụ</string>
+    <string name="dashboard_query">Tìm theo tiêu đề (có dấu hoặc không dấu)</string>
+    <string name="dashboard_all_subjects">Tất cả môn học</string>
+    <string name="dashboard_all_priorities">Tất cả mức ưu tiên</string>
+    <string name="dashboard_all_statuses">Tất cả trạng thái</string>
+    <string name="dashboard_status_label">Trạng thái</string>
+    <string name="dashboard_todo">Chưa bắt đầu</string>
+    <string name="dashboard_in_progress">Đang thực hiện</string>
+    <string name="dashboard_clear">Xóa tìm kiếm và bộ lọc</string>
+    <string name="dashboard_result_count">%1$d nhiệm vụ phù hợp</string>
+    <string name="dashboard_no_results">Không có nhiệm vụ phù hợp. Hãy đổi từ khóa hoặc xóa bộ lọc.</string>
+    <string name="dashboard_no_data">Chưa có nhiệm vụ. Hãy thêm môn học và nhiệm vụ để bắt đầu theo dõi tiến độ.</string>
+    <string name="dashboard_manage">Quản lý nhiệm vụ</string>
+    <string name="dashboard_subjects">Quản lý môn học</string>
+    <string name="dashboard_row_state">%1$s · %2$s</string>
 </resources>

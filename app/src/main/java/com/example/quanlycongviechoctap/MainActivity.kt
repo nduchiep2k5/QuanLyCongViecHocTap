@@ -14,10 +14,19 @@ import com.example.quanlycongviechoctap.ui.plan.StudyPlanFragment
 
 interface SectionNavigator {
     fun openSection(section: AppSection)
+    fun openStudyPlan()
     fun openTaskProgress(taskId: Long)
 }
 
 class MainActivity : AppCompatActivity(), SectionNavigator {
+    override fun openStudyPlan() {
+        supportFragmentManager.beginTransaction()
+            .setReorderingAllowed(true)
+            .replace(R.id.fragment_container, StudyPlanFragment())
+            .addToBackStack("STUDY_PLAN")
+            .commit()
+    }
+
     override fun openTaskProgress(taskId: Long) {
         supportFragmentManager.beginTransaction()
             .setReorderingAllowed(true)
@@ -57,7 +66,7 @@ class MainActivity : AppCompatActivity(), SectionNavigator {
             AppSection.SUBJECTS -> SubjectsFragment()
             AppSection.TASKS -> TasksFragment()
             AppSection.PROGRESS -> StepsProgressFragment()
-            AppSection.PLAN -> StudyPlanFragment()
+            AppSection.PLAN -> com.example.quanlycongviechoctap.ui.dashboard.DashboardFragment()
             AppSection.REMINDERS -> com.example.quanlycongviechoctap.ui.reminders.RemindersFragment()
         }
         supportFragmentManager.beginTransaction()
