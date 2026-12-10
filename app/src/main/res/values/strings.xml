@@ -111,4 +111,26 @@
     <string name="step_delete_message">Bạn có chắc muốn xóa bước “%1$s” không?</string>
     <string name="step_move_up">Di chuyển bước lên</string>
     <string name="step_move_down">Di chuyển bước xuống</string>
+
+    <string name="plan_subtitle">Phân bổ các bước chưa hoàn thành theo số bước tối đa mỗi ngày và xem đề xuất trước khi lưu.</string>
+    <string name="plan_tasks_empty">Chưa có nhiệm vụ. Hãy tạo nhiệm vụ và thêm các bước cần thực hiện trước.</string>
+    <string name="plan_task_label">Nhiệm vụ</string>
+    <string name="plan_task_hint">Chọn nhiệm vụ</string>
+    <string name="plan_task_due">Hạn nộp: %1$s</string>
+    <string name="plan_daily_limit_label">Số bước tối đa mỗi ngày</string>
+    <string name="plan_default_daily_limit">2</string>
+    <string name="plan_preview_action">Tạo đề xuất</string>
+    <string name="plan_preview_heading">Đề xuất kế hoạch</string>
+    <string name="plan_save_action">Lưu kế hoạch</string>
+    <string name="plan_saved_heading">Kế hoạch đã lưu</string>
+    <string name="plan_saved_empty">Chưa có kế hoạch được lưu cho nhiệm vụ này.</string>
+    <string name="plan_invalid_limit">Chọn số bước từ 1 đến 5 mỗi ngày.</string>
+    <string name="plan_task_missing">Không tìm thấy nhiệm vụ. Hãy chọn lại nhiệm vụ.</string>
+    <string name="plan_no_remaining_steps">Không còn bước nào chưa hoàn thành. Không có kế hoạch mới để tạo.</string>
+    <string name="plan_no_due_date">Nhiệm vụ chưa có hạn nộp nên chưa thể xếp kế hoạch.</string>
+    <string name="plan_overdue">Nhiệm vụ đã quá hạn (%1$s). Không thể lập kế hoạch mới.</string>
+    <string name="plan_not_enough_days">Còn %1$d ngày, chỉ xếp được tối đa %2$d/%3$d bước ở mức %4$d bước mỗi ngày. Không lưu kế hoạch thiếu bước; hãy tăng giới hạn mỗi ngày hoặc xử lý nhiệm vụ trước hạn.</string>
+    <string name="plan_saved">Đã lưu đề xuất. Bạn có thể xem lại trong mục Kế hoạch đã lưu.</string>
+    <string name="plan_stale">Dữ liệu nhiệm vụ đã thay đổi hoặc hạn nộp đã qua. Hãy tạo lại đề xuất trước khi lưu.</string>
+    <string name="plan_step_item">• %1$s</string>
 </resources>

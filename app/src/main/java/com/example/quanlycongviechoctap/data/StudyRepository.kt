@@ -8,6 +8,7 @@ import com.example.quanlycongviechoctap.data.local.dao.SubjectDao
 import com.example.quanlycongviechoctap.data.local.dao.TaskDao
 import com.example.quanlycongviechoctap.data.local.entity.PlanEntryEntity
 import com.example.quanlycongviechoctap.data.local.entity.StepEntity
+import java.time.ZoneId
 import com.example.quanlycongviechoctap.data.local.entity.SubjectEntity
 import com.example.quanlycongviechoctap.data.local.entity.TaskEntity
 import kotlinx.coroutines.flow.Flow
@@ -29,6 +30,7 @@ class StudyRepository(
     private val planEntryDao: PlanEntryDao
 ) {
     private val progressCalculator = TaskProgressCalculator()
+    private val studyPlanGenerator = StudyPlanGenerator()
 
     fun observeOverview(): Flow<StudyOverview> = combine(
         subjectDao.observeCount(),
@@ -49,7 +51,7 @@ class StudyRepository(
     fun observeTasks(subjectId: Long) = taskDao.observeBySubject(subjectId)
     suspend fun countTasksForSubject(subjectId: Long) = taskDao.countBySubject(subjectId)
     fun observeSteps(taskId: Long) = stepDao.observeByTask(taskId)
-    fun observePlanEntries(taskId: Long) = planEntryDao.observeByTask(taskId)
+    fun observePlanEntries(taskId: Long) = planEntryDao.observeWithStepsByTask(taskId)
 
     fun observeTaskProgress(): Flow<List<TaskProgressSummary>> =
         taskDao.observeWithSteps().map { tasks ->
@@ -75,7 +77,75 @@ class StudyRepository(
         }
     }
 
-    suspend fun savePlanEntry(planEntry: PlanEntryEntity) = planEntryDao.save(planEntry)
+    suspend fun proposeStudyPlan(
+        taskId: Long,
+        maxStepsPerDay: Int,
+        nowMillis: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): StudyPlanProposal {
+        val task = taskDao.getById(taskId) ?: return StudyPlanProposal.TaskNotFound
+        return studyPlanGenerator.generate(
+            task = task,
+            allSteps = stepDao.getByTask(taskId),
+            maxStepsPerDay = maxStepsPerDay,
+            nowMillis = nowMillis,
+            zoneId = zoneId
+        )
+    }
+
+    suspend fun saveStudyPlan(
+        proposal: StudyPlanProposal.Ready,
+        nowMillis: Long = System.currentTimeMillis()
+    ): StudyPlanSaveResult = database.withTransaction {
+        val task = taskDao.getById(proposal.taskId)
+            ?: return@withTransaction StudyPlanSaveResult.TaskNotFound
+        if (task.dueAtMillis != proposal.dueAtMillis) {
+            return@withTransaction StudyPlanSaveResult.StaleProposal
+        }
+
+        val currentSteps = stepDao.getByTask(proposal.taskId)
+        val currentPendingSteps = currentSteps
+            .filterNot { it.isCompleted }
+            .sortedWith(compareBy<StepEntity> { it.position }.thenBy { it.id })
+        if (currentPendingSteps != proposal.sourceSteps) {
+            return@withTransaction StudyPlanSaveResult.StaleProposal
+        }
+
+        val refreshed = studyPlanGenerator.generate(
+            task = task,
+            allSteps = currentSteps,
+            maxStepsPerDay = proposal.maxStepsPerDay,
+            nowMillis = nowMillis,
+            zoneId = proposal.zoneId
+        )
+        if (refreshed !is StudyPlanProposal.Ready || refreshed.days != proposal.days) {
+            return@withTransaction StudyPlanSaveResult.StaleProposal
+        }
+
+        val entries = proposal.days.flatMap { day ->
+            val startMillis = day.date.atStartOfDay(proposal.zoneId)
+                .toInstant()
+                .toEpochMilli()
+            val endMillis = day.date.plusDays(1).atStartOfDay(proposal.zoneId)
+                .toInstant()
+                .toEpochMilli()
+            day.steps.map { step ->
+                PlanEntryEntity(
+                    taskId = proposal.taskId,
+                    plannedStartMillis = startMillis,
+                    plannedEndMillis = endMillis,
+                    stepId = step.id
+                )
+            }
+        }
+        if (entries.size != proposal.sourceSteps.size || entries.isEmpty()) {
+            return@withTransaction StudyPlanSaveResult.StaleProposal
+        }
+
+        planEntryDao.deleteByTaskId(proposal.taskId)
+        planEntryDao.insertAll(entries)
+        StudyPlanSaveResult.Saved(entries.size)
+    }
 
     suspend fun saveStep(step: StepEntity) {
         if (step.title.isBlank()) return

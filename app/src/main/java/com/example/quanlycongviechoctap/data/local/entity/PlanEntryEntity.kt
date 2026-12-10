@@ -13,14 +13,24 @@ import androidx.room.PrimaryKey
             parentColumns = ["id"],
             childColumns = ["taskId"],
             onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = StepEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["stepId"],
+            onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index(value = ["taskId"])]
+    indices = [
+        Index(value = ["taskId"]),
+        Index(value = ["stepId"], unique = true)
+    ]
 )
 data class PlanEntryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val taskId: Long,
     val plannedStartMillis: Long,
     val plannedEndMillis: Long,
-    val note: String = ""
+    val note: String = "",
+    val stepId: Long? = null
 )

@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.quanlycongviechoctap.data.local.dao.PlanEntryDao
 import com.example.quanlycongviechoctap.data.local.dao.StepDao
 import com.example.quanlycongviechoctap.data.local.dao.SubjectDao
@@ -15,7 +17,7 @@ import com.example.quanlycongviechoctap.data.local.entity.TaskEntity
 
 @Database(
     entities = [SubjectEntity::class, TaskEntity::class, StepEntity::class, PlanEntryEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class StudyDatabase : RoomDatabase() {
@@ -34,7 +36,20 @@ abstract class StudyDatabase : RoomDatabase() {
                     context.applicationContext,
                     StudyDatabase::class.java,
                     "study_planner.db"
-                ).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
+            }
+        }
+
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE plan_entries ADD COLUMN stepId INTEGER " +
+                        "REFERENCES steps(id) ON UPDATE NO ACTION ON DELETE CASCADE"
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS index_plan_entries_stepId " +
+                        "ON plan_entries(stepId)"
+                )
             }
         }
     }

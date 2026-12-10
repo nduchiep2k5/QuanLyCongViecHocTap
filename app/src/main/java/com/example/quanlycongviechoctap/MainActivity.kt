@@ -11,6 +11,7 @@ import com.example.quanlycongviechoctap.ui.subjects.SubjectsFragment
 import com.example.quanlycongviechoctap.ui.tasks.TasksFragment
 import com.example.quanlycongviechoctap.ui.progress.StepsProgressFragment
 import com.example.quanlycongviechoctap.ui.section.SectionFragment
+import com.example.quanlycongviechoctap.ui.plan.StudyPlanFragment
 
 interface SectionNavigator {
     fun openSection(section: AppSection)
@@ -51,6 +52,7 @@ class MainActivity : AppCompatActivity(), SectionNavigator {
             AppSection.SUBJECTS -> SubjectsFragment()
             AppSection.TASKS -> TasksFragment()
             AppSection.PROGRESS -> StepsProgressFragment()
+            AppSection.PLAN -> StudyPlanFragment()
             else -> SectionFragment.newInstance(section)
         }
         supportFragmentManager.beginTransaction()

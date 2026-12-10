@@ -5,6 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.quanlycongviechoctap.StudyApplication
 import com.example.quanlycongviechoctap.data.StudyOverview
+import com.example.quanlycongviechoctap.data.StudyPlanProposal
+import com.example.quanlycongviechoctap.data.StudyPlanSaveResult
 import com.example.quanlycongviechoctap.data.TaskProgressSummary
 import com.example.quanlycongviechoctap.data.local.entity.StepEntity
 import com.example.quanlycongviechoctap.data.local.entity.SubjectEntity
@@ -82,6 +84,17 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun observeSteps(taskId: Long) = repository.observeSteps(taskId)
+
+    fun observePlanEntries(taskId: Long) = repository.observePlanEntries(taskId)
+
+    suspend fun proposeStudyPlan(
+        taskId: Long,
+        maxStepsPerDay: Int
+    ): StudyPlanProposal = repository.proposeStudyPlan(taskId, maxStepsPerDay)
+
+    suspend fun saveStudyPlan(
+        proposal: StudyPlanProposal.Ready
+    ): StudyPlanSaveResult = repository.saveStudyPlan(proposal)
 
     fun setStepCompleted(stepId: Long, completed: Boolean) {
         viewModelScope.launch { repository.setStepCompleted(stepId, completed) }
