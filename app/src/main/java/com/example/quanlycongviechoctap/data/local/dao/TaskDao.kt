@@ -11,6 +11,9 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE subjectId = :subjectId ORDER BY dueAtMillis")
     fun observeBySubject(subjectId: Long): Flow<List<TaskEntity>>
 
+    @Query("SELECT COUNT(*) FROM tasks WHERE subjectId = :subjectId")
+    suspend fun countBySubject(subjectId: Long): Int
+
     @Query("SELECT COUNT(*) FROM tasks")
     fun observeCount(): Flow<Int>
 

@@ -28,4 +28,20 @@
     <string name="home_card_progress_description">Theo dõi từng bước</string>
     <string name="home_card_plan_description">Lịch và phân bổ thời gian</string>
     <string name="home_card_reminders_description">Mốc thời gian quan trọng</string>
+    <string name="subjects_subtitle">Thêm và sắp xếp các môn học cần theo dõi.</string>
+    <string name="subjects_add">Thêm môn học</string>
+    <string name="subjects_empty_title">Chưa có môn học</string>
+    <string name="subjects_empty_message">Thêm môn học đầu tiên để bắt đầu theo dõi.</string>
+    <string name="subject_name_label">Tên môn học</string>
+    <string name="subject_name_hint">Ví dụ: Toán rời rạc</string>
+    <string name="subject_name_required">Vui lòng nhập tên môn học.</string>
+    <string name="subject_add_title">Thêm môn học</string>
+    <string name="subject_edit_title">Sửa môn học</string>
+    <string name="subject_delete_title">Xóa môn học?</string>
+    <string name="subject_delete_without_tasks">Bạn có chắc muốn xóa môn học “%1$s” không?</string>
+    <string name="subject_delete_with_tasks">Môn học “%1$s” đang có %2$d nhiệm vụ. Nếu xóa môn học, các nhiệm vụ, bước và mục kế hoạch liên quan cũng sẽ bị xóa. Bạn có muốn tiếp tục?</string>
+    <string name="action_save">Lưu</string>
+    <string name="action_cancel">Hủy</string>
+    <string name="action_edit">Sửa</string>
+    <string name="action_delete">Xóa</string>
 </resources>

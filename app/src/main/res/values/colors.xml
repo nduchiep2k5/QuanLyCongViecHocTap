@@ -10,4 +10,5 @@
     <color name="line">#E5E9F1</color>
     <color name="soft_primary">#EEF0FF</color>
     <color name="soft_secondary">#E5F7F2</color>
+    <color name="danger">#B42318</color>
 </resources>
