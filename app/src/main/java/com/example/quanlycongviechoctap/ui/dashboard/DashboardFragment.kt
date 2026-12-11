@@ -114,7 +114,7 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
     private fun render(view: View, summary: DashboardSummary, subjects: List<SubjectEntity>, now: Long) {
         mapOf(R.id.dashboard_pending to summary.pending, R.id.dashboard_completed to summary.completed,
             R.id.dashboard_upcoming to summary.upcoming, R.id.dashboard_overdue to summary.overdue).forEach { (id, count) ->
-            view.findViewById<TextView>(id).text = count.toString()
+            view.findViewById<TextView>(id).text = getString(R.string.stat_count, count)
         }
         val empty = summary.pending + summary.completed == 0
         view.findViewById<View>(R.id.dashboard_empty).visibility = if (empty) View.VISIBLE else View.GONE

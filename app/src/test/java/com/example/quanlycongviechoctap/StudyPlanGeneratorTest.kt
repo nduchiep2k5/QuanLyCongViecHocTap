@@ -85,6 +85,27 @@ class StudyPlanGeneratorTest {
         assertEquals(StudyPlanProposal.NoRemainingSteps, result)
     }
 
+    @Test fun invalidLimitsMissingDeadlineAndExactDeadlineAreRejected() {
+        for (limit in listOf(0, 6)) {
+            assertEquals(StudyPlanProposal.InvalidDailyLimit(limit), generator.generate(
+                task(0), steps("A" to 0), limit, nowMillis, zone))
+        }
+        assertEquals(StudyPlanProposal.NoDueDate, generator.generate(
+            task(0).copy(dueAtMillis = null), steps("A" to 0), 1, nowMillis, zone))
+        assertTrue(generator.generate(task(0).copy(dueAtMillis = nowMillis),
+            steps("A" to 0), 1, nowMillis, zone) is StudyPlanProposal.Overdue)
+    }
+
+    @Test fun localCalendarDaysWorkAcrossMidnightAndIgnoreOtherTasks() {
+        val localZone = ZoneId.of("Asia/Ho_Chi_Minh")
+        val start = today.atTime(23, 55).atZone(localZone).toInstant().toEpochMilli()
+        val due = today.plusDays(1).atTime(0, 5).atZone(localZone).toInstant().toEpochMilli()
+        val result = generator.generate(task(0).copy(dueAtMillis = due),
+            steps("A" to 0, "B" to 1) + StepEntity(taskId = 999, title = "Khác"), 1, start, localZone)
+        assertTrue(result is StudyPlanProposal.Ready)
+        assertEquals(listOf(today, today.plusDays(1)), (result as StudyPlanProposal.Ready).days.map { it.date })
+    }
+
     private fun task(dueInDays: Long) = TaskEntity(
         id = 7,
         subjectId = 1,

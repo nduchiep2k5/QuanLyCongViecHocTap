@@ -22,7 +22,7 @@
             android:fontFamily="sans-serif-medium"
             android:paddingHorizontal="12dp"
             android:paddingVertical="7dp"
-            android:text="STUDY PLANNER"
+            android:text="@string/home_badge"
             android:textColor="@color/brand_primary"
             android:textSize="11sp"
             android:letterSpacing="0.08" />

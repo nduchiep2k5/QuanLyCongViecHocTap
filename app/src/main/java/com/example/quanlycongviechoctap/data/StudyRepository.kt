@@ -64,6 +64,8 @@ class StudyRepository(
 
     suspend fun saveTask(task: TaskEntity) {
         database.withTransaction {
+            // A subject may have been deleted while the task editor was open.
+            if (subjectDao.getById(task.subjectId) == null) return@withTransaction
             // An editor may hold an old status. Preserve the latest completion state.
             val current = if (task.id > 0L) {
                 taskDao.getById(task.id) ?: return@withTransaction
@@ -73,6 +75,9 @@ class StudyRepository(
             val status = progressCalculator.statusAfterStepChange(
                 current, stepDao.getByTask(task.id)
             )
+            if (task.id > 0 && current.dueAtMillis != task.dueAtMillis) {
+                planEntryDao.deleteByTaskId(task.id)
+            }
             val sameReminder = current.dueAtMillis == task.dueAtMillis &&
                 current.reminderMinutes == task.reminderMinutes
             taskDao.save(task.copy(status = status,

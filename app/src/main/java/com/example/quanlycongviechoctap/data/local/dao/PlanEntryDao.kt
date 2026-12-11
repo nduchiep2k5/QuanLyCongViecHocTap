@@ -20,7 +20,8 @@ interface PlanEntryDao {
                plan_entries.plannedEndMillis AS plannedEndMillis,
                plan_entries.note AS note,
                plan_entries.stepId AS stepId,
-               steps.title AS stepTitle
+               steps.title AS stepTitle,
+               steps.isCompleted AS isCompleted
         FROM plan_entries
         INNER JOIN steps ON steps.id = plan_entries.stepId
         WHERE plan_entries.taskId = :taskId

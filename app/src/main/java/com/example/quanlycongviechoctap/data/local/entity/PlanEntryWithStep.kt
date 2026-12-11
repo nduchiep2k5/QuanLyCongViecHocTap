@@ -7,5 +7,6 @@ data class PlanEntryWithStep(
     val plannedEndMillis: Long,
     val note: String,
     val stepId: Long,
-    val stepTitle: String
+    val stepTitle: String,
+    val isCompleted: Boolean
 )
