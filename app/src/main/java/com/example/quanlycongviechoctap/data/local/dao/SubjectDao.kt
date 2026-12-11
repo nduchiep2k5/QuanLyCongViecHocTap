@@ -14,6 +14,9 @@ interface SubjectDao {
     @Query("SELECT COUNT(*) FROM subjects")
     fun observeCount(): Flow<Int>
 
+    @Query("SELECT * FROM subjects WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): SubjectEntity?
+
     @Upsert
     suspend fun save(subject: SubjectEntity)
 

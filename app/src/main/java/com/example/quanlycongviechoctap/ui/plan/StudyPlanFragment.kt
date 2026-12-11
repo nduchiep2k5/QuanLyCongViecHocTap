@@ -314,7 +314,7 @@ class StudyPlanFragment : Fragment() {
             groups.map { (date, dayEntries) ->
                 DateFormat.getDateInstance(DateFormat.FULL)
                     .format(Date(date.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli())) to
-                    dayEntries.map(PlanEntryWithStep::stepTitle)
+                    dayEntries.map { getString(if (it.isCompleted) R.string.plan_step_done else R.string.plan_step_pending, it.stepTitle) }
             }
         )
     }

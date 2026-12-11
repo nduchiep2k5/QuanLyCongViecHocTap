@@ -1,0 +1,54 @@
+package com.example.quanlycongviechoctap
+
+import android.database.sqlite.SQLiteDatabase
+import androidx.room.Room
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.quanlycongviechoctap.data.local.StudyDatabase
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.UUID
+
+@RunWith(AndroidJUnit4::class)
+class DatabaseMigrationTest {
+    @Test fun version2UpgradePreservesRelationsAndDefaultsRemindersOff() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "migration-${UUID.randomUUID()}.db"
+        val file = context.getDatabasePath(name)
+        file.parentFile!!.mkdirs()
+        // Frozen version 2 schema, before reminder columns existed.
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+            old.execSQL("CREATE TABLE IF NOT EXISTS `subjects` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `subjectName` TEXT NOT NULL, `colorHex` TEXT NOT NULL)")
+            old.execSQL("CREATE TABLE IF NOT EXISTS `tasks` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `subjectId` INTEGER NOT NULL, `title` TEXT NOT NULL, `description` TEXT NOT NULL, `dueAtMillis` INTEGER, `priority` INTEGER NOT NULL, `status` TEXT NOT NULL, FOREIGN KEY(`subjectId`) REFERENCES `subjects`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )")
+            old.execSQL("CREATE INDEX IF NOT EXISTS `index_tasks_subjectId` ON `tasks` (`subjectId`)")
+            old.execSQL("CREATE TABLE IF NOT EXISTS `steps` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `taskId` INTEGER NOT NULL, `title` TEXT NOT NULL, `position` INTEGER NOT NULL, `isCompleted` INTEGER NOT NULL, FOREIGN KEY(`taskId`) REFERENCES `tasks`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )")
+            old.execSQL("CREATE INDEX IF NOT EXISTS `index_steps_taskId` ON `steps` (`taskId`)")
+            old.execSQL("CREATE TABLE IF NOT EXISTS `plan_entries` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `taskId` INTEGER NOT NULL, `plannedStartMillis` INTEGER NOT NULL, `plannedEndMillis` INTEGER NOT NULL, `note` TEXT NOT NULL, `stepId` INTEGER, FOREIGN KEY(`taskId`) REFERENCES `tasks`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`stepId`) REFERENCES `steps`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )")
+            old.execSQL("CREATE INDEX IF NOT EXISTS `index_plan_entries_taskId` ON `plan_entries` (`taskId`)")
+            old.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_plan_entries_stepId` ON `plan_entries` (`stepId`)")
+            old.execSQL("INSERT INTO subjects VALUES (1, 'Toán', '#5146E5')")
+            old.execSQL("INSERT INTO tasks VALUES (1, 1, 'Bài tập', '', 1800000000000, 1, 'IN_PROGRESS')")
+            old.execSQL("INSERT INTO steps VALUES (1, 1, 'Đọc', 0, 1)")
+            old.execSQL("INSERT INTO steps VALUES (2, 1, 'Làm', 1, 0)")
+            old.execSQL("INSERT INTO plan_entries VALUES (1, 1, 100, 200, '', 1)")
+            old.version = 2
+        }
+        val db = Room.databaseBuilder(context, StudyDatabase::class.java, name)
+            .addMigrations(StudyDatabase.MIGRATION_2_3).build()
+        try {
+            val task = db.taskDao().getById(1)!!
+            assertEquals("Bài tập", task.title)
+            assertNull(task.reminderMinutes)
+            assertNull(task.notifiedReminderKey)
+            assertEquals(2, db.stepDao().getByTask(1).size)
+            assertEquals("Đọc", db.planEntryDao().observeWithStepsByTask(1).first().single().stepTitle)
+            db.subjectDao().deleteById(1)
+            assertNull(db.taskDao().getById(1))
+            assertTrue(db.stepDao().getByTask(1).isEmpty())
+            assertTrue(db.planEntryDao().observeByTask(1).first().isEmpty())
+        } finally { db.close(); context.deleteDatabase(name) }
+    }
+}

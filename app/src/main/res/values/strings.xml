@@ -20,7 +20,7 @@
     <string name="section_reminders_title">Nhắc việc và hạn nộp</string>
     <string name="section_reminders_description">Theo dõi các mốc thời gian và hạn nộp sắp tới.</string>
     <string name="section_number">KHU VỰC %1$02d</string>
-    <string name="section_back">←  Trang chủ</string>
+    <string name="section_back">←  Quay lại</string>
     <string name="section_placeholder_title">Màn hình khởi tạo</string>
     <string name="section_placeholder_body">Khu vực này đã sẵn sàng. Các chức năng chi tiết sẽ được bổ sung ở giai đoạn tiếp theo.</string>
     <string name="home_card_subjects_description">Danh sách môn học</string>
@@ -174,4 +174,8 @@ Nhắc: %4$s</string>
     <string name="dashboard_manage">Quản lý nhiệm vụ</string>
     <string name="dashboard_subjects">Quản lý môn học</string>
     <string name="dashboard_row_state">%1$s · %2$s</string>
+    <string name="plan_step_done">%1$s · Đã xong</string>
+    <string name="plan_step_pending">%1$s · Chưa xong</string>
+    <string name="stat_count">%1$d</string>
+    <string name="home_badge">QUẢN LÝ HỌC TẬP</string>
 </resources>

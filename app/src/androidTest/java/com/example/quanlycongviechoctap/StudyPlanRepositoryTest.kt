@@ -119,6 +119,48 @@ class StudyPlanRepositoryTest {
         assertEquals(listOf("B"), repository.observePlanEntries(1).first().map { it.stepTitle })
     }
 
+    @Test fun editsKeepCompletionAndDeadlineChangesInvalidateSavedPlan() = runBlocking {
+        repository.saveStep(StepEntity(taskId = 1, title = "A"))
+        val proposal = ready(repository.proposeStudyPlan(1, 2, nowMillis, zone))
+        repository.saveStudyPlan(proposal, nowMillis)
+        val step = database.stepDao().getByTask(1).single()
+        repository.setStepCompleted(step.id, true)
+        assertTrue(repository.observePlanEntries(1).first().single().isCompleted)
+        repository.saveStep(step.copy(title = "Đổi tên", isCompleted = false))
+        assertEquals("Đổi tên", repository.observePlanEntries(1).first().single().stepTitle)
+        assertTrue(repository.observePlanEntries(1).first().single().isCompleted)
+        val task = database.taskDao().getById(1)!!
+        repository.saveTask(task.copy(title = "Đổi nhiệm vụ", status = "TODO"))
+        assertEquals("COMPLETED", database.taskDao().getById(1)!!.status)
+        assertEquals(1, repository.observePlanEntries(1).first().size)
+        repository.saveTask(task.copy(dueAtMillis = dueAtMillis + 86_400_000))
+        assertTrue(repository.observePlanEntries(1).first().isEmpty())
+        assertEquals(StudyPlanSaveResult.StaleProposal, repository.saveStudyPlan(proposal, nowMillis))
+    }
+
+    @Test fun deletingTaskAndSubjectCascadesWithoutAffectingOtherSubjects() = runBlocking {
+        repository.saveSubject(SubjectEntity(id = 2, subjectName = "Vật lý"))
+        repository.saveTask(TaskEntity(subjectId = 2, title = "Giữ lại", dueAtMillis = dueAtMillis))
+        for (taskId in listOf(1L, 2L)) {
+            repository.saveStep(StepEntity(taskId = taskId, title = "Bước"))
+            repository.saveStudyPlan(ready(repository.proposeStudyPlan(taskId, 2, nowMillis, zone)), nowMillis)
+        }
+        repository.deleteTask(1)
+        assertTrue(database.stepDao().getByTask(1).isEmpty())
+        assertTrue(repository.observePlanEntries(1).first().isEmpty())
+        assertEquals(1, repository.observePlanEntries(2).first().size)
+        repository.deleteSubject(2)
+        assertTrue(repository.observeAllTasks().first().isEmpty())
+        assertEquals(0, database.stepDao().observeCount().first())
+        assertEquals(0, database.planEntryDao().observeCount().first())
+        repository.saveTask(TaskEntity(subjectId = 2, title = "Môn đã xóa"))
+        assertTrue(repository.observeAllTasks().first().isEmpty())
+        try {
+            database.stepDao().save(StepEntity(taskId = 999, title = "Mồ côi"))
+            org.junit.Assert.fail("Foreign key must reject an orphan step")
+        } catch (_: android.database.sqlite.SQLiteConstraintException) { }
+    }
+
     private fun ready(proposal: StudyPlanProposal): StudyPlanProposal.Ready {
         assertTrue(proposal is StudyPlanProposal.Ready)
         return proposal as StudyPlanProposal.Ready
