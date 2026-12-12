@@ -26,6 +26,7 @@ import com.example.quanlycongviechoctap.ui.StudyViewModel
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -45,6 +46,8 @@ class StudyPlanFragment : Fragment() {
     private lateinit var previewHeading: TextView
     private lateinit var previewDays: LinearLayout
     private lateinit var saveButton: MaterialButton
+    private lateinit var previewButton: MaterialButton
+    private lateinit var cancelButton: MaterialButton
     private lateinit var savedEmptyMessage: TextView
     private lateinit var savedDays: LinearLayout
 
@@ -52,6 +55,7 @@ class StudyPlanFragment : Fragment() {
     private var subjects: List<SubjectEntity> = emptyList()
     private var selectedTaskId: Long? = null
     private var selectedPlanJob: Job? = null
+    private var previewJob: Job? = null
     private var currentProposal: StudyPlanProposal.Ready? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -81,6 +85,8 @@ class StudyPlanFragment : Fragment() {
         previewHeading = view.findViewById(R.id.plan_preview_heading)
         previewDays = view.findViewById(R.id.plan_preview_days)
         saveButton = view.findViewById(R.id.plan_save_button)
+        previewButton = view.findViewById(R.id.plan_preview_button)
+        cancelButton = view.findViewById(R.id.plan_cancel_button)
         savedEmptyMessage = view.findViewById(R.id.plan_saved_empty)
         savedDays = view.findViewById(R.id.plan_saved_days)
 
@@ -104,10 +110,9 @@ class StudyPlanFragment : Fragment() {
         taskPicker.setOnItemClickListener { _, _, position, _ ->
             taskSummaries.getOrNull(position)?.let { selectTask(it.task.id) }
         }
-        view.findViewById<MaterialButton>(R.id.plan_preview_button).setOnClickListener {
-            createPreview()
-        }
+        previewButton.setOnClickListener { createPreview() }
         saveButton.setOnClickListener { saveCurrentProposal() }
+        cancelButton.setOnClickListener { clearProposal() }
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -123,6 +128,8 @@ class StudyPlanFragment : Fragment() {
     override fun onDestroyView() {
         selectedPlanJob?.cancel()
         selectedPlanJob = null
+        previewJob?.cancel()
+        previewJob = null
         super.onDestroyView()
     }
 
@@ -170,6 +177,9 @@ class StudyPlanFragment : Fragment() {
         }
         selectedTaskId = taskId
         clearProposal()
+        previewJob?.cancel()
+        previewButton.isEnabled = true
+        previewButton.setText(R.string.plan_preview_action)
         selectedPlanJob?.cancel()
         selectedPlanJob = viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -196,6 +206,7 @@ class StudyPlanFragment : Fragment() {
 
     private fun createPreview() {
         val taskId = selectedTaskId ?: return
+        if (previewJob?.isActive == true) return
         val maxStepsPerDay = dailyLimitPicker.text?.toString()?.toIntOrNull()
         if (maxStepsPerDay == null) {
             showStatus(R.string.plan_invalid_limit)
@@ -203,9 +214,23 @@ class StudyPlanFragment : Fragment() {
         }
 
         clearProposal()
-        viewLifecycleOwner.lifecycleScope.launch {
-            val proposal = studyViewModel.proposeStudyPlan(taskId, maxStepsPerDay)
-            if (selectedTaskId == taskId) renderProposal(proposal)
+        previewButton.isEnabled = false
+        previewButton.setText(R.string.plan_ai_generating)
+        showStatus(R.string.plan_ai_generating, isError = false)
+        previewJob = viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val proposal = studyViewModel.proposeStudyPlan(taskId, maxStepsPerDay)
+                if (selectedTaskId == taskId && view != null) renderProposal(proposal)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (selectedTaskId == taskId && view != null) showStatus(R.string.ai_request_failed)
+            } finally {
+                if (selectedTaskId == taskId && view != null) {
+                    previewButton.isEnabled = true
+                    previewButton.setText(R.string.plan_preview_action)
+                }
+            }
         }
     }
 
@@ -215,6 +240,7 @@ class StudyPlanFragment : Fragment() {
         previewHeading.visibility = View.GONE
         previewDays.visibility = View.GONE
         saveButton.visibility = View.GONE
+        cancelButton.visibility = View.GONE
         statusMessage.visibility = View.GONE
 
         when (proposal) {
@@ -222,6 +248,7 @@ class StudyPlanFragment : Fragment() {
                 previewHeading.visibility = View.VISIBLE
                 previewDays.visibility = View.VISIBLE
                 saveButton.visibility = View.VISIBLE
+                cancelButton.visibility = View.VISIBLE
                 renderPlanDays(
                     previewDays,
                     proposal.days.map { day ->
@@ -250,6 +277,7 @@ class StudyPlanFragment : Fragment() {
 
     private fun saveCurrentProposal() {
         val proposal = currentProposal ?: return
+        if (!saveButton.isEnabled) return
         saveButton.isEnabled = false
         viewLifecycleOwner.lifecycleScope.launch {
             when (studyViewModel.saveStudyPlan(proposal)) {
@@ -258,6 +286,7 @@ class StudyPlanFragment : Fragment() {
                     previewHeading.visibility = View.GONE
                     previewDays.visibility = View.GONE
                     saveButton.visibility = View.GONE
+                    cancelButton.visibility = View.GONE
                     showStatus(R.string.plan_saved, isError = false)
                 }
 
@@ -266,6 +295,7 @@ class StudyPlanFragment : Fragment() {
                     previewHeading.visibility = View.GONE
                     previewDays.visibility = View.GONE
                     saveButton.visibility = View.GONE
+                    cancelButton.visibility = View.GONE
                     showStatus(R.string.plan_stale)
                 }
 
@@ -285,6 +315,7 @@ class StudyPlanFragment : Fragment() {
         previewDays.removeAllViews()
         previewDays.visibility = View.GONE
         saveButton.visibility = View.GONE
+        cancelButton.visibility = View.GONE
         statusMessage.visibility = View.GONE
     }
 

@@ -10,6 +10,9 @@ import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.EditText
+import android.widget.Toast
+import android.text.InputType
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
@@ -30,6 +33,7 @@ import com.google.android.material.textfield.TextInputLayout
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
@@ -46,6 +50,7 @@ class StepsProgressFragment : Fragment() {
     private lateinit var progressPercent: TextView
     private lateinit var manualCompleteButton: MaterialButton
     private lateinit var addStepButton: MaterialButton
+    private lateinit var aiStepsButton: MaterialButton
     private lateinit var stepList: LinearLayout
     private lateinit var stepsEmptyMessage: TextView
 
@@ -53,6 +58,7 @@ class StepsProgressFragment : Fragment() {
     private var subjects: List<SubjectEntity> = emptyList()
     private var selectedTaskId: Long? = null
     private var selectedStepsJob: Job? = null
+    private var aiStepsJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -82,6 +88,7 @@ class StepsProgressFragment : Fragment() {
         progressPercent = view.findViewById(R.id.progress_percent)
         manualCompleteButton = view.findViewById(R.id.manual_complete_button)
         addStepButton = view.findViewById(R.id.add_step_button)
+        aiStepsButton = view.findViewById(R.id.ai_steps_button)
         stepList = view.findViewById(R.id.progress_steps_list)
         stepsEmptyMessage = view.findViewById(R.id.progress_steps_empty)
 
@@ -89,6 +96,7 @@ class StepsProgressFragment : Fragment() {
             parentFragmentManager.popBackStack()
         }
         addStepButton.setOnClickListener { showStepEditor() }
+        aiStepsButton.setOnClickListener { requestAiSteps() }
         taskPicker.setOnItemClickListener { _, _, position, _ ->
             taskSummaries.getOrNull(position)?.let { selectTask(it.task.id) }
         }
@@ -107,6 +115,8 @@ class StepsProgressFragment : Fragment() {
     override fun onDestroyView() {
         selectedStepsJob?.cancel()
         selectedStepsJob = null
+        aiStepsJob?.cancel()
+        aiStepsJob = null
         super.onDestroyView()
     }
 
@@ -148,6 +158,9 @@ class StepsProgressFragment : Fragment() {
             return
         }
         selectedTaskId = taskId
+        aiStepsJob?.cancel()
+        aiStepsButton.isEnabled = true
+        aiStepsButton.setText(R.string.progress_ai_steps)
         selectedStepsJob?.cancel()
         selectedStepsJob = viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -159,6 +172,81 @@ class StepsProgressFragment : Fragment() {
         }
         renderSteps(emptyList())
         renderSelectedTask()
+    }
+
+    private fun requestAiSteps() {
+        val taskId = selectedTaskId ?: return
+        if (aiStepsJob?.isActive == true) return
+        aiStepsButton.isEnabled = false
+        aiStepsButton.setText(R.string.ai_generating)
+        aiStepsJob = viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val suggestions = studyViewModel.suggestTaskSteps(taskId)
+                if (selectedTaskId == taskId && view != null) showAiStepReview(taskId, suggestions)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (selectedTaskId == taskId && view != null) {
+                    Toast.makeText(requireContext(), R.string.ai_request_failed, Toast.LENGTH_LONG).show()
+                }
+            } finally {
+                if (selectedTaskId == taskId && view != null) {
+                    aiStepsButton.isEnabled = true
+                    aiStepsButton.setText(R.string.progress_ai_steps)
+                }
+            }
+        }
+    }
+
+    private fun showAiStepReview(taskId: Long, suggestions: List<String>) {
+        val editor = EditText(requireContext()).apply {
+            id = R.id.ai_steps_editor
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            minLines = 5
+            maxLines = 12
+            setText(suggestions.joinToString("\n"))
+            setSelection(text.length)
+        }
+        val dialog = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.ai_steps_review_title)
+            .setMessage(R.string.ai_steps_review_help)
+            .setView(editor)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.action_save, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val titles = editor.text.toString().lineSequence().map(String::trim)
+                    .filter(String::isNotEmpty).toList()
+                if (titles.isEmpty()) {
+                    Toast.makeText(requireContext(), R.string.ai_steps_empty, Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                if (titles.any { it.length > 180 }) {
+                    Toast.makeText(requireContext(), R.string.ai_step_too_long, Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                val save = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+                save.isEnabled = false
+                viewLifecycleOwner.lifecycleScope.launch {
+                    try {
+                        val inserted = studyViewModel.saveSuggestedSteps(taskId, titles)
+                        dialog.dismiss()
+                        Toast.makeText(
+                            requireContext(),
+                            if (inserted > 0) getString(R.string.ai_steps_saved, inserted)
+                            else getString(R.string.ai_steps_no_new),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } catch (_: Exception) {
+                        save.isEnabled = true
+                        Toast.makeText(requireContext(), R.string.ai_local_save_failed, Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun renderSelectedTask() {

@@ -5,6 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.quanlycongviechoctap.StudyApplication
 import com.example.quanlycongviechoctap.data.StudyOverview
+import com.example.quanlycongviechoctap.data.AiServiceException
+import com.example.quanlycongviechoctap.data.StudyPlanGenerator
 import com.example.quanlycongviechoctap.data.StudyPlanProposal
 import com.example.quanlycongviechoctap.data.StudyPlanSaveResult
 import com.example.quanlycongviechoctap.data.TaskProgressSummary
@@ -14,9 +16,12 @@ import com.example.quanlycongviechoctap.data.local.entity.TaskEntity
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.Instant
 
 class StudyViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = (application as StudyApplication).repository
+    private val aiStudyClient = (application as StudyApplication).aiStudyServiceProvider()
+    private val studyPlanGenerator = StudyPlanGenerator()
 
     val overview = repository.observeOverview()
         .stateIn(
@@ -90,7 +95,36 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun proposeStudyPlan(
         taskId: Long,
         maxStepsPerDay: Int
-    ): StudyPlanProposal = repository.proposeStudyPlan(taskId, maxStepsPerDay)
+    ): StudyPlanProposal {
+        val feasibility = repository.proposeStudyPlan(taskId, maxStepsPerDay)
+        if (feasibility !is StudyPlanProposal.Ready) return feasibility
+        val task = repository.getTaskById(taskId) ?: return StudyPlanProposal.TaskNotFound
+        val dueAt = task.dueAtMillis ?: return StudyPlanProposal.NoDueDate
+        val assignments = aiStudyClient.suggestPlan(
+            taskTitle = task.title,
+            today = feasibility.sourceDate,
+            dueDate = Instant.ofEpochMilli(dueAt).atZone(feasibility.zoneId).toLocalDate(),
+            dailyLimit = maxStepsPerDay,
+            steps = feasibility.sourceSteps
+        )
+        return studyPlanGenerator.withAiAssignments(feasibility, assignments)
+            ?: throw AiServiceException("AI returned an invalid plan")
+    }
+
+    suspend fun suggestTaskSteps(taskId: Long): List<String> {
+        val task = repository.getTaskById(taskId) ?: throw AiServiceException("Task no longer exists")
+        val subject = repository.getSubjectById(task.subjectId)
+            ?: throw AiServiceException("Subject no longer exists")
+        return aiStudyClient.suggestSteps(
+            taskTitle = task.title,
+            subject = subject.subjectName,
+            description = task.description,
+            existingSteps = repository.getSteps(taskId).map { it.title }
+        )
+    }
+
+    suspend fun saveSuggestedSteps(taskId: Long, titles: List<String>): Int =
+        repository.saveSuggestedSteps(taskId, titles)
 
     suspend fun saveStudyPlan(
         proposal: StudyPlanProposal.Ready

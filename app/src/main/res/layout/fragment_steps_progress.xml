@@ -186,6 +186,15 @@
                     app:cornerRadius="12dp" />
             </LinearLayout>
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/ai_steps_button"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="8dp"
+                android:text="@string/progress_ai_steps"
+                app:cornerRadius="12dp" />
+
             <TextView
                 android:id="@+id/progress_steps_empty"
                 android:layout_width="match_parent"

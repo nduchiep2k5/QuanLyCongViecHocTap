@@ -181,6 +181,15 @@
                 android:visibility="gone"
                 app:cornerRadius="14dp" />
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/plan_cancel_button"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="4dp"
+                android:text="@string/plan_cancel_action"
+                android:visibility="gone" />
+
             <TextView
                 android:id="@+id/plan_saved_heading"
                 android:layout_width="match_parent"

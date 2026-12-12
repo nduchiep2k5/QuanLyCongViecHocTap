@@ -3,10 +3,14 @@ package com.example.quanlycongviechoctap
 import android.app.Application
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.combine
+import com.example.quanlycongviechoctap.data.AiStudyClient
+import com.example.quanlycongviechoctap.data.AiStudyService
 import com.example.quanlycongviechoctap.data.StudyRepository
 import com.example.quanlycongviechoctap.data.local.StudyDatabase
 
 class StudyApplication : Application() {
+    var aiStudyServiceProvider: () -> AiStudyService = { AiStudyClient() }
+
     private val appScope = kotlinx.coroutines.CoroutineScope(
         kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 

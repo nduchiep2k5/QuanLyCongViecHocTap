@@ -15,3 +15,10 @@
 local.properties
 
 .kotlin/
+
+# Local AI credentials and Python environment
+server/.env
+server/.venv/
+server/__pycache__/
+server/**/__pycache__/
+server/.pytest_cache/

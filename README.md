@@ -1,6 +1,6 @@
 # Quản lý công việc học tập
 
-Ứng dụng Android bằng Kotlin, giao diện XML/Material, dữ liệu cục bộ Room, nhắc việc bằng WorkManager. Không cần tài khoản hoặc máy chủ. Trang chủ là màn hình gốc duy nhất, có đúng 5 lựa chọn; không hiển thị tên, mã sinh viên hoặc người phụ trách của nhóm thực hiện.
+Ứng dụng Android bằng Kotlin, giao diện XML/Material, dữ liệu cục bộ Room và nhắc việc bằng WorkManager. Quản lý môn, nhiệm vụ, bước, tiến độ và hạn nộp chạy cục bộ; hai nút AI cần backend FastAPI và kết nối mạng. Khóa OpenAI chỉ được cấu hình trên backend, không đặt trong Android. Trang chủ là màn hình gốc duy nhất, có đúng 5 lựa chọn; giao diện không chứa tên hoặc mã thành viên.
 
 ## Mở và chạy project
 
@@ -17,14 +17,54 @@
 
 Mở **Quản lý học tập** trên máy ảo. APK: `app/build/outputs/apk/debug/app-debug.apk`. Để giữ dữ liệu khi cập nhật, dùng Run hoặc `adb install -r` cùng application ID/chữ ký; không uninstall hoặc Clear data. Lệnh `adb` trong hướng dẫn cần có Android SDK `platform-tools` trong PATH.
 
+### Chạy backend AI
+
+Yêu cầu Python 3.11 trở lên. Tạo môi trường một lần:
+
+```sh
+cd server
+python3 -m venv .venv
+source .venv/bin/activate       # Windows: .venv\Scripts\activate
+python -m pip install -r requirements.txt
+cp .env.example .env            # Windows: copy .env.example .env
+```
+
+Mở `server/.env`, đặt `OPENAI_API_KEY` của bạn và chọn `OPENAI_MODEL` đang dùng được cho tài khoản. `AI_TIMEOUT_SECONDS` mặc định 25 giây. Chạy backend tại thư mục `server`:
+
+```sh
+set -a
+source .env
+set +a
+uvicorn main:app --host 127.0.0.1 --port 8000
+```
+
+`.env`, `.venv` và cache Python đã bị loại khỏi Git. Không truyền khóa bằng Gradle, `BuildConfig`, Android Studio, APK hoặc log. Trên emulator/thiết bị nối USB, mở một terminal khác và chạy `adb reverse tcp:8000 tcp:8000`; app mặc định gọi `http://127.0.0.1:8000`. Có thể đổi URL lúc build bằng `-PaiBaseUrl=http://127.0.0.1:8000`. Không mở backend demo ra mạng công cộng; backend demo chưa có xác thực người dùng.
+
+Kiểm tra backend không gọi AI: `curl http://127.0.0.1:8000/health`. Trường `ai_configured` chỉ cho biết biến khóa có mặt, không xác minh khóa còn hạn mức. Chạy kiểm thử hợp đồng không dùng API key bằng `server/.venv/bin/python -m unittest discover -s server -p 'test_*.py' -v`. Để gọi AI thật cho cả hai chức năng, sau khi backend chạy:
+
+```sh
+server/.venv/bin/python server/integration_check.py
+```
+
+Để chạy luồng AI thật qua Android, bật emulator, `adb reverse tcp:8000 tcp:8000`, rồi:
+
+```sh
+./gradlew :app:connectedDebugAndroidTest \
+  -PaiBaseUrl=http://127.0.0.1:8000 \
+  -Pandroid.testInstrumentationRunnerArguments.class=com.example.quanlycongviechoctap.AiLiveIntegrationTest \
+  -Pandroid.testInstrumentationRunnerArguments.realAi=true
+```
+
+Kiểm thử live gọi dịch vụ tính phí nếu nhà cung cấp tính phí. Không bật `realAi=true` nếu chưa chủ ý gọi API.
+
 ## Năm lựa chọn trên Trang chủ
 
 | Lựa chọn | Chức năng |
 | --- | --- |
 | Quản lý môn học | Thêm, đổi tên, xóa môn; xác nhận xóa cả nhiệm vụ liên quan. |
 | Quản lý nhiệm vụ | Chọn môn, tiêu đề, mô tả, ưu tiên, ngày/giờ hạn nộp; thêm/sửa/xóa, xem chi tiết và cấu hình nhắc. |
-| Các bước và tiến độ | Thêm/sửa/xóa/đổi thứ tự bước, tích/bỏ tích, xem tiến độ; hoàn thành thủ công khi không có bước. |
-| Đề xuất kế hoạch, tổng quan | Mở Tổng quan với số đếm, tìm kiếm và bộ lọc; nút **Đề xuất kế hoạch** mở xem trước/lưu kế hoạch theo ngày. |
+| Các bước và tiến độ | AI chia nhiệm vụ thành bước; người dùng chỉnh danh sách rồi lưu. Vẫn thêm/sửa/xóa/đổi thứ tự và tích/bỏ tích thủ công; hoàn thành thủ công khi không có bước. |
+| Đề xuất kế hoạch, tổng quan | Mở Tổng quan với số đếm, tìm kiếm và bộ lọc; AI xếp các bước chưa xong theo ngày để xem trước, hủy hoặc xác nhận lưu. |
 | Nhắc việc và hạn nộp | Danh sách nhiệm vụ chưa xong theo hạn, trạng thái quyền thông báo và nút mở cài đặt/xin quyền. |
 
 Nút **Quay lại** trở về màn hình trước. Tổng quan và Đề xuất kế hoạch là màn hình con, không phải một Trang chủ thứ hai.
@@ -33,10 +73,17 @@ Nút **Quay lại** trở về màn hình trước. Tổng quan và Đề xuất
 
 - Có bước: tiến độ = số bước hoàn thành / tổng số bước × 100, lấy phần nguyên; chỉ hoàn thành khi tất cả bước hoàn thành. Không cho đánh dấu hoàn thành thủ công khi còn bước.
 - Không có bước: trạng thái thủ công tương ứng 0%/100%. Xóa bước cuối giữ trạng thái hoàn thành hiện tại. Thêm bước mới hoặc bỏ tích sẽ tính lại trạng thái.
-- Kế hoạch lấy các bước chưa xong theo thứ tự, chia từ hôm nay đến ngày hạn nộp, tối đa 1–5 bước/ngày. Đây là phân bổ **theo ngày**, không phải dự báo số giờ cần học.
+- AI đề xuất ngày cho từng bước chưa xong. App/backend xác minh đủ mọi bước đúng một lần, ngày từ hôm nay đến hạn và không vượt giới hạn 1–5 bước/ngày. Đây là phân bổ **theo ngày**, không phải dự báo số giờ cần học.
 - Không tạo kế hoạch nếu đã đến/quá hạn, thiếu hạn, hết bước cần làm hoặc không đủ số ngày. Khi dữ liệu đã thay đổi sau xem trước, từ chối lưu đề xuất cũ.
 - Lưu kế hoạch mới thay kế hoạch trước của nhiệm vụ. Sửa tên bước và dấu hoàn thành phản ánh trong kế hoạch đã lưu. Xóa bước xóa mục kế hoạch liên quan. **Đổi hạn nộp xóa kế hoạch cũ**; người dùng cần tạo và lưu đề xuất lại.
 - Xóa nhiệm vụ hoặc môn học xóa dây chuyền bước/kế hoạch; không ảnh hưởng môn khác. Dữ liệu lưu trong `study_planner.db`, schema hiện tại phiên bản 3, có migration 1→2→3.
+
+### AI và sử dụng khi offline
+
+- **AI đề xuất các bước** gửi tiêu đề, môn, mô tả và bước hiện có lên backend; phản hồi hiện ở hộp thoại nhiều dòng để sửa. Hủy, lỗi mạng, lỗi API hoặc đầu ra không hợp lệ không ghi đè các bước đã lưu.
+- **AI đề xuất kế hoạch** gửi các bước đang chờ, ngày hiện tại, hạn nộp và giới hạn mỗi ngày. Người dùng xem trước; hủy giữ lịch đã lưu. Nếu dữ liệu đổi trong lúc xem trước, không cho lưu đề xuất cũ.
+- Hai nút AI cần backend/mạng. Thêm/sửa/xóa môn, nhiệm vụ, bước; tích tiến độ; xem hạn/nhắc và các chức năng tổng quan dùng Room cục bộ, không cần AI.
+- Backend giới hạn mỗi lần gọi AI 25 giây, thử sửa kế hoạch không hợp lệ tối đa một lần. Android đặt timeout kết nối/đọc; lỗi được hiển thị gọn, không ghi nội dung khóa hoặc request vào log.
 
 ### Tổng quan, tìm kiếm và hạn nộp
 
@@ -60,9 +107,9 @@ Dùng dữ liệu demo riêng, tránh xóa dữ liệu học tập thật.
 
 1. **Trang chủ:** chỉ ra đúng 5 thẻ, mở từng thẻ rồi quay lại. Chụp màn hình khi chưa có dữ liệu; không có thông tin nhóm thực hiện.
 2. **Môn và nhiệm vụ:** tạo môn “Lập trình Android”; tạo “Bài tập Room”, ưu tiên cao, hạn sau 2 ngày. Thử bỏ trống tên/tiêu đề/ngày giờ để thấy kiểm tra đầu vào, sau đó lưu hợp lệ.
-3. **Chia bước:** thêm “Thiết kế dữ liệu”, “Viết giao diện”, “Kiểm thử”; sửa tên và đổi thứ tự. Ban đầu 0/3, 0%.
-4. **Kế hoạch:** Trang chủ → Đề xuất kế hoạch, tổng quan → Đề xuất kế hoạch; chọn nhiệm vụ, giới hạn 2 bước/ngày → xem trước → lưu. Ngày đầu 2 bước, ngày tiếp 1 bước.
-5. **Tiến độ:** hoàn thành 1 bước → 33%; 2 bước → 66%; 3 bước → 100%. Kiểm tra chi tiết nhiệm vụ, Tổng quan và dấu đã xong trong kế hoạch. Bỏ tích một bước → 66%, nhiệm vụ trở lại chưa xong.
+3. **AI chia bước:** vào Các bước và tiến độ → **AI đề xuất các bước**; sửa nội dung/dòng trong hộp thoại rồi lưu. Hủy ở một lần đề xuất khác và xác nhận số bước không đổi. Ban đầu 0%, sau khi lưu có các bước AI đã chỉnh.
+4. **AI lập kế hoạch:** Trang chủ → Đề xuất kế hoạch, tổng quan → **AI đề xuất kế hoạch**; chọn nhiệm vụ, giới hạn 2 bước/ngày → xem trước → hủy để giữ lịch cũ, sau đó tạo lại và lưu. Không khẳng định lịch đều hoặc số giờ chính xác; kiểm tra đủ bước và đúng giới hạn.
+5. **Tiến độ:** hoàn thành 1 trong 3 bước → 33%; 2 → 66%; 3 → 100%. Kiểm tra chi tiết nhiệm vụ, Tổng quan và dấu đã xong trong kế hoạch. Bỏ tích một bước → 66%, nhiệm vụ trở lại chưa xong.
 6. **Tìm kiếm:** gõ “bai tap room”, lọc môn/ưu tiên/trạng thái. Thử không có kết quả, xóa bộ lọc, xoay màn hình. Số tổng không đổi do lọc.
 7. **Hạn nộp:** thêm một nhiệm vụ hạn sau 1 giờ và một nhiệm vụ hạn hôm qua. Số sắp đến hạn +1, quá hạn +1 so với trước đó. Hoàn thành nhiệm vụ quá hạn không có bước → quá hạn giảm 1, đã xong tăng 1. Đề xuất kế hoạch cho nhiệm vụ quá hạn có bước phải bị từ chối.
 8. **Nhắc nhanh:** nhiệm vụ hạn sau 30 phút, nhắc trước 24 giờ → mốc nhắc đã qua, công việc đủ điều kiện chạy ngay. Cho phép thông báo, đưa app về nền, chờ hệ thống chạy. Chạm thông báo mở Nhắc việc. Không yêu cầu xuất hiện đúng một phút cụ thể.
@@ -83,10 +130,11 @@ Bộ kiểm thử tạo dữ liệu riêng và dọn sau khi chạy (riêng `Res
 | Phạm vi | Kiểm thử |
 | --- | --- |
 | Tiến độ | 0/50/100%, làm tròn 66%, thêm/bỏ tích/xóa bước, bỏ qua bước của nhiệm vụ khác, hoàn thành thủ công. |
-| Đề xuất | Thứ tự, chỉ bước chưa xong, số bước/ngày, thiếu ngày/hạn, đúng thời điểm hết hạn, qua nửa đêm theo múi giờ. |
+| AI | Kiểm tra định dạng/đầu ra, bước rỗng/trùng, bao phủ từng bước đúng một lần, giới hạn ngày và timeout. Instrumentation fake chỉ kiểm tra UI; `AiLiveIntegrationTest` riêng dùng API thật khi truyền `realAi=true`. |
+| Đề xuất | Ngày AI nằm trong hạn, đủ bước đúng một lần, giới hạn bước/ngày, thiếu ngày/hạn, quá hạn, dữ liệu thay đổi sau xem trước. |
 | Room/quan hệ | Lưu/mở database, thay kế hoạch, đề xuất cũ bị từ chối, đổi hạn vô hiệu hóa kế hoạch, hoàn thành/sửa tên bước, xóa dây chuyền và chặn bước mồ côi. |
-| Migration | Fixture schema v2 → v3, giữ nhiệm vụ/bước/kế hoạch, mặc định nhắc tắt, quan hệ xóa vẫn đúng. |
-| Tích hợp UI | Tạo môn/nhiệm vụ bằng form, chia bước, xem trước/lưu kế hoạch, hoàn thành bước, tạo lại Activity, tìm kiếm và 5 lựa chọn. |
+| Migration | Fixture schema v1 → v2 → v3 và v2 → v3, giữ môn/nhiệm vụ/bước/kế hoạch; nhắc mới mặc định tắt. |
+| Tích hợp UI | Tạo môn/nhiệm vụ bằng form, chỉnh/lưu/hủy gợi ý bước, xử lý lỗi AI, chặn trùng, xem trước/lưu/hủy kế hoạch, hoàn thành bước, tìm kiếm và 5 lựa chọn. |
 | Tổng quan | Số đếm khi hoàn thành một phần/toàn bộ bước, hoàn thành thủ công, kết hợp lọc và giữ lọc khi tạo lại Activity. |
 | Nhắc việc | Thay/hủy WorkManager theo sửa/hoàn thành/xóa, worker cũ/đã xóa, quyền bị từ chối và danh sách hạn vẫn hoạt động. |
 
@@ -104,16 +152,14 @@ adb shell am force-stop com.example.quanlycongviechoctap
 adb shell am instrument -w -e class 'com.example.quanlycongviechoctap.RestartPersistenceTest#zVerifyAndClean' com.example.quanlycongviechoctap.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-### Kết quả rà soát tích hợp — 11/12/2026
+### Kết quả rà soát tích hợp — 12/12/2026
 
-- Nhánh `fix/final-integration`, tạo từ `origin/develop` đã tích hợp; không push/merge.
-- `:app:assembleDebug`, `:app:testDebugUnitTest`, `:app:lintDebug` và `:app:connectedDebugAndroidTest`: **BUILD SUCCESSFUL**.
-- Unit: **20 đạt, 0 lỗi, 0 bỏ qua**.
-- Máy ảo Pixel 6 API 35: **18 đạt, 0 lỗi, 0 bỏ qua**. Bao gồm luồng tạo môn → nhiệm vụ → chia bước → lưu kế hoạch → hoàn thành bước → tìm kiếm → mở Nhắc việc; migration v2→v3; xóa dây chuyền; quyền thông báo bị từ chối.
-- Đóng tiến trình riêng: `aPrepare` đạt → `adb force-stop` → `zVerifyAndClean` đạt. Đã đọc lại tiến độ 50%, trạng thái bước, lựa chọn nhắc và các mục kế hoạch sau khi tiến trình được khởi chạy lại.
-- Lint: **0 lỗi, 37 cảnh báo**. Cảnh báo chưa được dọn trong phạm vi rà soát này; xem báo cáo HTML/SARIF để biết vị trí và loại cảnh báo.
-- Khi chạy Gradle theo tiêu chí daemon JDK 25, tải JDK bị treo trong môi trường hiện tại. Build cuối chạy bằng JDK 21 đã cài, tạm bỏ tiêu chí daemon trong lúc chạy rồi khôi phục `gradle/gradle-daemon-jvm.properties` nguyên trạng. Không có thay đổi trong repo đối với cấu hình daemon. Trên máy mới/offline, Gradle có thể cần tải JDK 25 trước khi khởi động theo cấu hình đã commit.
-- Không phát hiện lỗi build, unit, instrumentation hoặc migration v2→v3 trong các kiểm tra trên. Đây không phải bằng chứng cho mọi phiên bản Android/thiết bị; mục kiểm tra thủ công bên dưới vẫn cần thực hiện.
+- `fix/ai-integration` bắt đầu tại cùng commit `59a14c7` với `develop`; không push hoặc merge.
+- Android build, unit, instrumentation mặc định và lint: **BUILD SUCCESSFUL**.
+- Android unit: **23 đạt**; Pixel 6 API 35 instrumentation mặc định: **21 đạt, 1 bỏ qua** (test live chỉ chạy khi bật `realAi=true`).
+- Backend unittest: **6 đạt, 0 lỗi**. Lint: **0 lỗi, 37 cảnh báo**.
+- Với API key đã cấu hình, OpenAI thật tạo 8 bước và lịch ngày 12–16/12 cho “Hoàn thành bài tập lớn Android”, giới hạn 2 bước/ngày. Luồng riêng từ Android qua backend thật cũng đạt: nhận/lưu bước, đề xuất/lưu kế hoạch, hoàn thành bước và mở Nhắc việc. Chi tiết ở [bảng đối chiếu](docs/doi-chieu-yeu-cau.md#kết-quả-ai-thật).
+- Migration fixture v1→v2→v3 và v2→v3 giữ dữ liệu. Test lưu lặp không tạo bước/kế hoạch trùng. Rà khóa API trên APK, file Git đang theo dõi và build/log không tìm thấy kết quả.
 
 Các báo cáo được tạo tại:
 
@@ -127,7 +173,7 @@ Các báo cáo được tạo tại:
 - Hộp thoại quyền lần đầu: Allow/Deny, từ chối nhiều lần rồi bật lại trong Settings; tắt riêng channel.
 - Thông báo thật khi app nền, màn hình khóa/Doze, khởi động lại thiết bị, chạm thông báo. Kiểm thử scheduler không chứng minh thời gian giao thông báo thực tế.
 - Giao diện trên màn hình nhỏ, font lớn, bàn phím, dark mode; thiết bị API 26–32 và thiết bị thật.
-- Nâng APK từ các bản phát hành cũ thực tế, đặc biệt schema v1; test migration v2 không thay thế mọi đường nâng cấp.
+- Nâng APK từ các bản phát hành cũ thực tế; migration fixture không thay thế việc thử nâng cấp trên bản cài có dữ liệu người dùng thật.
 
 ## Tài liệu cần thu thập cho báo cáo
 
@@ -137,12 +183,14 @@ Các báo cáo được tạo tại:
 
 1. Trang chủ đủ 5 lựa chọn (có thể 2 ảnh khi cần cuộn).
 2. Môn học và form nhiệm vụ hợp lệ; một ảnh lỗi nhập liệu.
-3. Danh sách bước ở 0%, 33%/66% và 100%.
-4. Xem trước kế hoạch, kế hoạch đã lưu có bước đã xong, cảnh báo không đủ ngày/quá hạn.
-5. Tổng quan số đếm và 5 nhiệm vụ gần hạn; kết quả tìm có lọc và trường hợp không có kết quả.
-6. Nhắc việc: sắp đến hạn/quá hạn; quyền bị từ chối nhưng danh sách vẫn hiện.
-7. Hộp thoại xin quyền, thông báo thật và màn hình sau khi chạm thông báo.
-8. Xác nhận xóa môn có nhiệm vụ và kết quả sau xóa; dữ liệu còn nguyên sau mở lại app.
+3. Kết quả AI chia bước, danh sách đã chỉnh và các bước sau khi lưu.
+4. Xem trước kế hoạch AI, kế hoạch đã lưu có bước đã xong, cảnh báo không đủ ngày/quá hạn.
+5. Danh sách bước ở 0%, 33%/66% và 100%.
+6. Tổng quan số đếm và 5 nhiệm vụ gần hạn; kết quả tìm có lọc và trường hợp không có kết quả.
+7. Nhắc việc: sắp đến hạn/quá hạn; quyền bị từ chối nhưng danh sách vẫn hiện.
+8. Hộp thoại xin quyền, thông báo thật và màn hình sau khi chạm thông báo.
+9. Hủy gợi ý hoặc báo lỗi AI và xác nhận dữ liệu cũ còn nguyên.
+10. Xác nhận xóa môn có nhiệm vụ và kết quả sau xóa; dữ liệu còn nguyên sau mở lại app.
 
 ### Sơ đồ
 

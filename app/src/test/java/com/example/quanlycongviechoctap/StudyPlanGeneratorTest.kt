@@ -106,6 +106,22 @@ class StudyPlanGeneratorTest {
         assertEquals(listOf(today, today.plusDays(1)), (result as StudyPlanProposal.Ready).days.map { it.date })
     }
 
+    @Test fun aiAssignmentsAreUsedOnlyWhenEveryPendingStepFitsTheDateWindow() {
+        val source = generator.generate(task(2), steps("A" to 0, "B" to 1), 2, nowMillis, zone)
+            as StudyPlanProposal.Ready
+        val assignments = mapOf(
+            1L to today.plusDays(1),
+            2L to today
+        )
+        val result = generator.withAiAssignments(source, assignments)!!
+        assertEquals(listOf(today, today.plusDays(1)), result.days.map { it.date })
+        assertEquals(listOf("B", "A"), result.days.flatMap { day -> day.steps.map { it.title } })
+        assertEquals(null, generator.withAiAssignments(source, mapOf(1L to today)))
+        assertEquals(null, generator.withAiAssignments(
+            source, mapOf(1L to today, 2L to today.plusDays(3))
+        ))
+    }
+
     private fun task(dueInDays: Long) = TaskEntity(
         id = 7,
         subjectId = 1,

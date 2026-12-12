@@ -5,6 +5,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.quanlycongviechoctap.data.StudyPlanProposal
 import com.example.quanlycongviechoctap.data.StudyPlanSaveResult
+import com.example.quanlycongviechoctap.data.StudyPlanGenerator
+import com.example.quanlycongviechoctap.data.StudyPlanDay
 import com.example.quanlycongviechoctap.data.StudyRepository
 import com.example.quanlycongviechoctap.data.local.StudyDatabase
 import com.example.quanlycongviechoctap.data.local.entity.StepEntity
@@ -159,6 +161,48 @@ class StudyPlanRepositoryTest {
             database.stepDao().save(StepEntity(taskId = 999, title = "Mồ côi"))
             org.junit.Assert.fail("Foreign key must reject an orphan step")
         } catch (_: android.database.sqlite.SQLiteConstraintException) { }
+    }
+
+    @Test fun aiPlanDatesPersistAndRepeatedStepSaveDoesNotDuplicateRows() = runBlocking {
+        val inserted = repository.saveSuggestedSteps(1, listOf("Phân tích", "Thiết kế", "Kiểm thử"))
+        assertEquals(3, inserted)
+        assertEquals(0, repository.saveSuggestedSteps(1, listOf("phân tích", " Thiết kế ")))
+        assertEquals(3, database.stepDao().getByTask(1).size)
+
+        val base = ready(repository.proposeStudyPlan(1, 2, nowMillis, zone))
+        val steps = base.sourceSteps
+        val aiProposal = StudyPlanGenerator().withAiAssignments(
+            base,
+            mapOf(
+                steps[0].id to today.plusDays(2),
+                steps[1].id to today,
+                steps[2].id to today.plusDays(1)
+            )
+        )!!
+        assertEquals(StudyPlanSaveResult.Saved(3), repository.saveStudyPlan(aiProposal, nowMillis))
+        assertEquals(StudyPlanSaveResult.Saved(3), repository.saveStudyPlan(aiProposal, nowMillis))
+        val saved = repository.observePlanEntries(1).first()
+        assertEquals(3, saved.size)
+        assertEquals(
+            listOf(today, today.plusDays(1), today.plusDays(2)),
+            saved.map { java.time.Instant.ofEpochMilli(it.plannedStartMillis).atZone(zone).toLocalDate() }
+        )
+    }
+
+    @Test fun saveRejectsDuplicateDateSectionsThatExceedTheDailyLimit() = runBlocking {
+        repository.saveStep(StepEntity(taskId = 1, title = "A"))
+        repository.saveStep(StepEntity(taskId = 1, title = "B"))
+        repository.saveStep(StepEntity(taskId = 1, title = "C"))
+        val valid = ready(repository.proposeStudyPlan(1, 2, nowMillis, zone))
+        val malformed = valid.copy(days = listOf(
+            StudyPlanDay(today, listOf(valid.sourceSteps[0])),
+            StudyPlanDay(today, valid.sourceSteps.drop(1))
+        ))
+        assertEquals(
+            StudyPlanSaveResult.StaleProposal,
+            repository.saveStudyPlan(malformed, nowMillis)
+        )
+        assertTrue(repository.observePlanEntries(1).first().isEmpty())
     }
 
     private fun ready(proposal: StudyPlanProposal): StudyPlanProposal.Ready {

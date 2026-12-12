@@ -17,7 +17,18 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        val aiBaseUrl = providers.gradleProperty("aiBaseUrl")
+            .orElse("http://127.0.0.1:8000")
+            .get()
+        buildConfigField(
+            "String",
+            "AI_BASE_URL",
+            "\"${aiBaseUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\""
+        )
     }
+
+    buildFeatures { buildConfig = true }
 
     buildTypes {
         release {

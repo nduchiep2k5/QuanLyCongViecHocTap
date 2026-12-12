@@ -14,6 +14,40 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class DatabaseMigrationTest {
+    @Test fun version1UpgradeThroughCurrentSchemaPreservesOldTaskStepAndPlan() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "migration-v1-${UUID.randomUUID()}.db"
+        val file = context.getDatabasePath(name)
+        file.parentFile!!.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+            old.execSQL("CREATE TABLE `subjects` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `subjectName` TEXT NOT NULL, `colorHex` TEXT NOT NULL)")
+            old.execSQL("CREATE TABLE `tasks` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `subjectId` INTEGER NOT NULL, `title` TEXT NOT NULL, `description` TEXT NOT NULL, `dueAtMillis` INTEGER, `priority` INTEGER NOT NULL, `status` TEXT NOT NULL, FOREIGN KEY(`subjectId`) REFERENCES `subjects`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+            old.execSQL("CREATE INDEX `index_tasks_subjectId` ON `tasks` (`subjectId`)")
+            old.execSQL("CREATE TABLE `steps` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `taskId` INTEGER NOT NULL, `title` TEXT NOT NULL, `position` INTEGER NOT NULL, `isCompleted` INTEGER NOT NULL, FOREIGN KEY(`taskId`) REFERENCES `tasks`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+            old.execSQL("CREATE INDEX `index_steps_taskId` ON `steps` (`taskId`)")
+            old.execSQL("CREATE TABLE `plan_entries` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `taskId` INTEGER NOT NULL, `plannedStartMillis` INTEGER NOT NULL, `plannedEndMillis` INTEGER NOT NULL, `note` TEXT NOT NULL, FOREIGN KEY(`taskId`) REFERENCES `tasks`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+            old.execSQL("CREATE INDEX `index_plan_entries_taskId` ON `plan_entries` (`taskId`)")
+            old.execSQL("INSERT INTO subjects VALUES (1, 'Android', '#5146E5')")
+            old.execSQL("INSERT INTO tasks VALUES (1, 1, 'Bài tập lớn', 'Dữ liệu cũ', 1800000000000, 2, 'IN_PROGRESS')")
+            old.execSQL("INSERT INTO steps VALUES (1, 1, 'Phân tích yêu cầu', 0, 1)")
+            old.execSQL("INSERT INTO plan_entries VALUES (1, 1, 1700000000000, 1700086400000, 'Lịch cũ')")
+            old.version = 1
+        }
+        val db = Room.databaseBuilder(context, StudyDatabase::class.java, name)
+            .addMigrations(StudyDatabase.MIGRATION_1_2, StudyDatabase.MIGRATION_2_3).build()
+        try {
+            val task = db.taskDao().getById(1)!!
+            assertEquals("Bài tập lớn", task.title)
+            assertEquals("Dữ liệu cũ", task.description)
+            assertEquals(2, task.priority)
+            assertNull(task.reminderMinutes)
+            assertEquals("Phân tích yêu cầu", db.stepDao().getByTask(1).single().title)
+            val oldPlan = db.planEntryDao().observeByTask(1).first().single()
+            assertEquals("Lịch cũ", oldPlan.note)
+            assertNull(oldPlan.stepId)
+        } finally { db.close(); context.deleteDatabase(name) }
+    }
+
     @Test fun version2UpgradePreservesRelationsAndDefaultsRemindersOff() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val name = "migration-${UUID.randomUUID()}.db"

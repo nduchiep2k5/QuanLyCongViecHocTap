@@ -9,8 +9,10 @@ import com.example.quanlycongviechoctap.data.local.dao.TaskDao
 import com.example.quanlycongviechoctap.data.local.entity.PlanEntryEntity
 import com.example.quanlycongviechoctap.data.local.entity.StepEntity
 import java.time.ZoneId
+import java.time.LocalDate
 import com.example.quanlycongviechoctap.data.local.entity.SubjectEntity
 import com.example.quanlycongviechoctap.data.local.entity.TaskEntity
+import java.util.Locale
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -52,6 +54,9 @@ class StudyRepository(
     suspend fun countTasksForSubject(subjectId: Long) = taskDao.countBySubject(subjectId)
     fun observeSteps(taskId: Long) = stepDao.observeByTask(taskId)
     fun observePlanEntries(taskId: Long) = planEntryDao.observeWithStepsByTask(taskId)
+    suspend fun getTaskById(taskId: Long) = taskDao.getById(taskId)
+    suspend fun getSubjectById(subjectId: Long) = subjectDao.getById(subjectId)
+    suspend fun getSteps(taskId: Long) = stepDao.getByTask(taskId)
 
     fun observeTaskProgress(): Flow<List<TaskProgressSummary>> =
         taskDao.observeWithSteps().map { tasks ->
@@ -119,14 +124,23 @@ class StudyRepository(
             return@withTransaction StudyPlanSaveResult.StaleProposal
         }
 
-        val refreshed = studyPlanGenerator.generate(
-            task = task,
-            allSteps = currentSteps,
-            maxStepsPerDay = proposal.maxStepsPerDay,
-            nowMillis = nowMillis,
-            zoneId = proposal.zoneId
-        )
-        if (refreshed !is StudyPlanProposal.Ready || refreshed.days != proposal.days) {
+        val today = java.time.Instant.ofEpochMilli(nowMillis).atZone(proposal.zoneId).toLocalDate()
+        val dueAtMillis = task.dueAtMillis
+            ?: return@withTransaction StudyPlanSaveResult.StaleProposal
+        val dueDate = java.time.Instant.ofEpochMilli(dueAtMillis)
+            .atZone(proposal.zoneId).toLocalDate()
+        val proposedSteps = proposal.days.flatMap { day -> day.steps.map { day.date to it } }
+        val proposedIds = proposedSteps.map { it.second.id }
+        val expectedIds = proposal.sourceSteps.map { it.id }
+        if (dueAtMillis <= nowMillis || proposal.sourceDate != today ||
+            proposal.maxStepsPerDay !in 1..5 || proposedIds.size != expectedIds.size ||
+            proposedIds.toSet() != expectedIds.toSet() || proposedIds.distinct().size != proposedIds.size ||
+            proposedSteps.any { (date, _) -> date < today || date > dueDate } ||
+            proposal.days.any { it.steps.isEmpty() } ||
+            proposal.days.groupBy { it.date }.values.any { sameDate ->
+                sameDate.sumOf { it.steps.size } > proposal.maxStepsPerDay
+            }
+        ) {
             return@withTransaction StudyPlanSaveResult.StaleProposal
         }
 
@@ -166,6 +180,7 @@ class StudyRepository(
 
             val orderedSteps = stepDao.getByTask(task.id)
             val savedStep = if (existing == null) {
+                planEntryDao.deleteByTaskId(task.id)
                 StepEntity(
                     taskId = task.id,
                     title = step.title.trim(),
@@ -178,6 +193,26 @@ class StudyRepository(
             refreshTaskStatus(task.id)
         }
     }
+
+    suspend fun saveSuggestedSteps(taskId: Long, titles: List<String>): Int =
+        database.withTransaction {
+            val task = taskDao.getById(taskId) ?: return@withTransaction 0
+            val current = stepDao.getByTask(taskId)
+            val seen = current.map { normalizeStepTitle(it.title) }.toMutableSet()
+            val unique = titles.map(String::trim)
+                .filter { it.isNotEmpty() && it.length <= 180 && seen.add(normalizeStepTitle(it)) }
+            if (unique.isEmpty()) return@withTransaction 0
+            planEntryDao.deleteByTaskId(taskId)
+            var position = (current.maxOfOrNull { it.position } ?: -1) + 1
+            unique.forEach { title ->
+                stepDao.save(StepEntity(taskId = task.id, title = title, position = position++))
+            }
+            refreshTaskStatus(taskId)
+            unique.size
+        }
+
+    private fun normalizeStepTitle(title: String): String =
+        title.trim().lowercase(Locale.ROOT)
 
     suspend fun setStepCompleted(stepId: Long, completed: Boolean) {
         database.withTransaction {

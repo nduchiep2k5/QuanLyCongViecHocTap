@@ -18,6 +18,7 @@ sealed interface StudyPlanProposal {
         val dueAtMillis: Long,
         val maxStepsPerDay: Int,
         val zoneId: ZoneId,
+        val sourceDate: LocalDate,
         val sourceSteps: List<StepEntity>,
         val days: List<StudyPlanDay>
     ) : StudyPlanProposal
@@ -84,9 +85,28 @@ class StudyPlanGenerator {
             dueAtMillis = dueAtMillis,
             maxStepsPerDay = maxStepsPerDay,
             zoneId = zoneId,
+            sourceDate = today,
             sourceSteps = pendingSteps,
             days = days
         )
+    }
+
+    fun withAiAssignments(
+        proposal: StudyPlanProposal.Ready,
+        assignments: Map<Long, LocalDate>
+    ): StudyPlanProposal.Ready? {
+        if (assignments.keys != proposal.sourceSteps.map { it.id }.toSet()) return null
+        val dueDate = Instant.ofEpochMilli(proposal.dueAtMillis)
+            .atZone(proposal.zoneId).toLocalDate()
+        if (assignments.values.any { it < proposal.sourceDate || it > dueDate }) return null
+        if (assignments.values.groupingBy { it }.eachCount().values.any {
+                it > proposal.maxStepsPerDay
+            }) return null
+
+        val days = assignments.values.distinct().sorted().map { date ->
+            StudyPlanDay(date, proposal.sourceSteps.filter { assignments[it.id] == date })
+        }
+        return proposal.copy(days = days)
     }
 
     companion object {
