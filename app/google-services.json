@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "794723259050",
+    "project_id": "quanlycongviechoctap",
+    "storage_bucket": "quanlycongviechoctap.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:794723259050:android:0b80aa1e43dd062abdb6d3",
+        "android_client_info": {
+          "package_name": "com.example.quanlycongviechoctap"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBS0TRt4iBUh6ZJk6ScEJvbOTBljaCCO44"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

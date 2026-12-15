@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.ksp)
+    id("com.google.gms.google-services")
 }
 
 android {
@@ -57,6 +58,11 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     implementation(libs.material)
     implementation("androidx.work:work-runtime-ktx:2.12.0")
+
+    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    implementation("com.google.firebase:firebase-auth")
+    implementation("com.google.firebase:firebase-firestore")
+    implementation("com.google.firebase:firebase-messaging")
 
     ksp(libs.androidx.room.compiler)
 

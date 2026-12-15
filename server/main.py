@@ -6,19 +6,42 @@ import asyncio
 import json
 import logging
 import os
+from contextlib import asynccontextmanager
 from datetime import date
-from typing import Annotated
+from typing import Annotated, AsyncIterator
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from openai import APIError, AsyncOpenAI
 from pydantic import BaseModel, Field, field_validator, model_validator
+
+from firebase_services import (
+    FirebaseConfigurationError,
+    FirebaseInitializationError,
+    FirebaseNotConfiguredError,
+    FirebaseServices,
+    initialize_firebase,
+)
 
 logger = logging.getLogger("study_ai")
 AI_TIMEOUT_SECONDS = float(os.getenv("AI_TIMEOUT_SECONDS", "25"))
 MAX_STEPS = 12
 MIN_STEPS = 3
 
-app = FastAPI(title="Study Planner AI", version="1.0.0")
+
+@asynccontextmanager
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    application.state.firebase: FirebaseServices | None = None
+    try:
+        application.state.firebase = initialize_firebase()
+    except FirebaseNotConfiguredError:
+        logger.info("Firebase Admin SDK is disabled because credentials are not configured")
+    except (FirebaseConfigurationError, FirebaseInitializationError) as exc:
+        # Keep the existing AI API available when optional Firebase setup is invalid.
+        logger.warning("Firebase Admin SDK is unavailable (%s)", type(exc).__name__)
+    yield
+
+
+app = FastAPI(title="Study Planner AI", version="1.0.0", lifespan=lifespan)
 
 
 class BreakdownRequest(BaseModel):
@@ -120,10 +143,11 @@ async def _generate_json(system: str, payload: dict) -> dict:
 
 
 @app.get("/health")
-async def health() -> dict[str, bool | str]:
+async def health(request: Request) -> dict[str, bool | str]:
     return {
         "status": "ok",
         "ai_configured": bool(os.getenv("OPENAI_API_KEY", "").strip()),
+        "firebase_admin_initialized": getattr(request.app.state, "firebase", None) is not None,
     }
 
 

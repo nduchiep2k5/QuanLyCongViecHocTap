@@ -22,3 +22,6 @@ server/.venv/
 server/__pycache__/
 server/**/__pycache__/
 server/.pytest_cache/
+
+# Firebase Admin service-account private key
+**/firebase-admin-key.json
