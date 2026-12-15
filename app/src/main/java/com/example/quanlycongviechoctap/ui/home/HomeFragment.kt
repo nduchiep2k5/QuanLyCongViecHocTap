@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
 import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
@@ -27,6 +28,13 @@ class HomeFragment : Fragment() {
     ): View = inflater.inflate(R.layout.fragment_home, container, false)
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        view.findViewById<com.google.android.material.button.MaterialButton>(R.id.button_account)
+            .setOnClickListener { (activity as? SectionNavigator)?.openAccount() }
+        view.findViewById<com.google.android.material.button.MaterialButton>(R.id.button_inbox)
+            .setOnClickListener {
+                Toast.makeText(requireContext(), R.string.inbox_not_available, Toast.LENGTH_SHORT).show()
+            }
+
         val destinations = mapOf(
             R.id.card_subjects to AppSection.SUBJECTS,
             R.id.card_tasks to AppSection.TASKS,

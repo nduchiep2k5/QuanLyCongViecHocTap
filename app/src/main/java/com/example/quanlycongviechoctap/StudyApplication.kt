@@ -12,9 +12,25 @@ import com.example.quanlycongviechoctap.data.local.StudyProfileSession
 import com.example.quanlycongviechoctap.reminders.ReminderNotifications
 import com.example.quanlycongviechoctap.reminders.ReminderScheduler
 import kotlinx.coroutines.flow.collectLatest
+import com.example.quanlycongviechoctap.auth.AccountSessionState
+import com.example.quanlycongviechoctap.auth.FirebaseAccountSession
+import com.example.quanlycongviechoctap.auth.awaitResult
+import com.google.firebase.auth.FirebaseAuth
 
 class StudyApplication : Application() {
-    var aiStudyServiceProvider: () -> AiStudyService = { AiStudyClient() }
+    lateinit var firebaseAuth: FirebaseAuth
+        private set
+    lateinit var firebaseAccountSession: FirebaseAccountSession
+        private set
+
+    val accountSessionState
+        get() = firebaseAccountSession.state
+
+    var aiStudyServiceProvider: () -> AiStudyService = {
+        AiStudyClient(tokenProvider = { forceRefresh ->
+            firebaseAuth.currentUser?.getIdToken(forceRefresh)?.let { it.awaitResult().token }
+        })
+    }
 
     private val appScope = kotlinx.coroutines.CoroutineScope(
         kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
@@ -50,25 +66,37 @@ class StudyApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        firebaseAuth = FirebaseAuth.getInstance()
+        if (BuildConfig.DEBUG && BuildConfig.AUTH_EMULATOR_HOST.isNotBlank()) {
+            firebaseAuth.useEmulator(BuildConfig.AUTH_EMULATOR_HOST, BuildConfig.AUTH_EMULATOR_PORT)
+        }
+        firebaseAccountSession = FirebaseAccountSession(firebaseAuth) { uid ->
+            val profile = uid?.let { StudyProfile.forUid(it) } ?: StudyProfile.GUEST
+            activateProfile(profile)
+            ReminderNotifications.cancelOtherProfiles(this, profile)
+        }
+        firebaseAccountSession.start()
         ReminderNotifications.createChannel(this)
-        ReminderNotifications.cancelOtherProfiles(this, profileSession.current)
         appScope.launch {
             val scheduler = ReminderScheduler(this@StudyApplication)
-            profileSession.activeProfile.collectLatest { profile ->
-                scheduler.activateProfile(profile)
-                combine(repositoryFor(profile).observeAllTasks(), reminderRefresh) { tasks, _ -> tasks }
-                    .collect { tasks ->
-                        var scheduled = false
-                        while (!scheduled) {
-                            try {
-                                scheduler.reconcile(profile, tasks)
-                                scheduled = true
-                            } catch (error: java.util.concurrent.ExecutionException) {
-                                android.util.Log.w("Reminders", "Scheduling failed; retrying", error)
-                                kotlinx.coroutines.delay(5_000)
+            firebaseAccountSession.state.collectLatest { accountState ->
+                if (accountState !is AccountSessionState.Ready) return@collectLatest
+                profileSession.activeProfile.collectLatest { profile ->
+                    scheduler.activateProfile(profile)
+                    combine(repositoryFor(profile).observeAllTasks(), reminderRefresh) { tasks, _ -> tasks }
+                        .collect { tasks ->
+                            var scheduled = false
+                            while (!scheduled) {
+                                try {
+                                    scheduler.reconcile(profile, tasks)
+                                    scheduled = true
+                                } catch (error: java.util.concurrent.ExecutionException) {
+                                    android.util.Log.w("Reminders", "Scheduling failed; retrying", error)
+                                    kotlinx.coroutines.delay(5_000)
+                                }
                             }
                         }
-                    }
+                }
             }
         }
     }

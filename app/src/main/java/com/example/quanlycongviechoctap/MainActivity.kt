@@ -8,7 +8,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.example.quanlycongviechoctap.auth.AccountSessionState
 import com.example.quanlycongviechoctap.ui.AppSection
+import com.example.quanlycongviechoctap.ui.account.AccountFragment
 import com.example.quanlycongviechoctap.ui.home.HomeFragment
 import com.example.quanlycongviechoctap.ui.subjects.SubjectsFragment
 import com.example.quanlycongviechoctap.ui.tasks.TasksFragment
@@ -19,12 +21,16 @@ import kotlinx.coroutines.launch
 
 interface SectionNavigator {
     fun openSection(section: AppSection)
+    fun openAccount()
     fun openStudyPlan()
     fun openTaskProgress(taskId: Long)
 }
 
 class MainActivity : AppCompatActivity(), SectionNavigator {
     private var renderedProfileKey: String? = null
+    private var authResolved = false
+    private var profileChangedWhileResolving = false
+    private var initialNavigationShown = false
 
     override fun openStudyPlan() {
         supportFragmentManager.beginTransaction()
@@ -58,21 +64,40 @@ class MainActivity : AppCompatActivity(), SectionNavigator {
         renderedProfileKey = studyApplication.profileSession.current.storageKey
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                studyApplication.profileSession.activeProfile.collect {
-                    resetNavigationIfProfileChanged()
+                launch {
+                    studyApplication.profileSession.activeProfile.collect {
+                        if (!authResolved) {
+                            profileChangedWhileResolving =
+                                profileChangedWhileResolving ||
+                                    studyApplication.profileSession.current.storageKey != renderedProfileKey
+                        } else {
+                            resetNavigationIfProfileChanged()
+                        }
+                    }
                 }
-            }
-        }
-
-        if (savedInstanceState == null) {
-            supportFragmentManager.beginTransaction()
-                .setReorderingAllowed(true)
-                .replace(R.id.fragment_container, HomeFragment())
-                .commit()
-            if (intent.getBooleanExtra("open_reminders", false)) {
-                val notificationProfile = intent.getStringExtra("profileKey") ?: StudyProfile.GUEST_KEY
-                if (notificationProfile == studyApplication.profileSession.current.storageKey) {
-                    openSection(AppSection.REMINDERS)
+                launch {
+                    studyApplication.accountSessionState.collect { state ->
+                        if (state !is AccountSessionState.Ready) return@collect
+                        authResolved = true
+                        findViewById<android.view.View>(R.id.fragment_container).visibility =
+                            android.view.View.VISIBLE
+                        findViewById<android.view.View>(R.id.auth_loading).visibility =
+                            android.view.View.GONE
+                        if (savedInstanceState == null && !initialNavigationShown) {
+                            showHome()
+                            initialNavigationShown = true
+                            if (intent.getBooleanExtra("open_reminders", false)) {
+                                val notificationProfile = intent.getStringExtra("profileKey")
+                                    ?: StudyProfile.GUEST_KEY
+                                if (notificationProfile == studyApplication.profileSession.current.storageKey) {
+                                    openSection(AppSection.REMINDERS)
+                                }
+                            }
+                        } else if (profileChangedWhileResolving) {
+                            resetNavigationIfProfileChanged()
+                            profileChangedWhileResolving = false
+                        }
+                    }
                 }
             }
         }
@@ -86,6 +111,10 @@ class MainActivity : AppCompatActivity(), SectionNavigator {
 
     private fun resetNavigationIfProfileChanged() {
         val currentKey = (application as StudyApplication).profileSession.current.storageKey
+        if (!authResolved) {
+            profileChangedWhileResolving = profileChangedWhileResolving || currentKey != renderedProfileKey
+            return
+        }
         if (renderedProfileKey == currentKey || supportFragmentManager.isStateSaved) return
         renderedProfileKey = currentKey
         supportFragmentManager.popBackStackImmediate(
@@ -112,6 +141,21 @@ class MainActivity : AppCompatActivity(), SectionNavigator {
             .setReorderingAllowed(true)
             .replace(R.id.fragment_container, destination)
             .addToBackStack(section.name)
+            .commit()
+    }
+
+    override fun openAccount() {
+        supportFragmentManager.beginTransaction()
+            .setReorderingAllowed(true)
+            .replace(R.id.fragment_container, AccountFragment())
+            .addToBackStack("ACCOUNT")
+            .commit()
+    }
+
+    private fun showHome() {
+        supportFragmentManager.beginTransaction()
+            .setReorderingAllowed(true)
+            .replace(R.id.fragment_container, HomeFragment())
             .commit()
     }
 }

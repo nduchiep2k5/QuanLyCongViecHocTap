@@ -25,3 +25,9 @@ server/.pytest_cache/
 
 # Firebase Admin service-account private key
 **/firebase-admin-key.json
+**/*firebase-admin*.json
+**/*service-account*.json
+
+# Firebase CLI local emulator state and diagnostics
+.firebase/
+firebase-debug.log

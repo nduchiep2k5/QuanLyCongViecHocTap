@@ -1,7 +1,8 @@
 """Firebase Admin SDK setup for the FastAPI process.
 
-Firebase is optional for the existing AI endpoints. Set
-GOOGLE_APPLICATION_CREDENTIALS to a service-account JSON path to enable it.
+Set GOOGLE_APPLICATION_CREDENTIALS to a service-account JSON path to enable
+Firebase-backed authentication and the shared Admin SDK clients. Local AI guest
+access is separately controlled by an explicit loopback-only setting.
 """
 
 from __future__ import annotations
@@ -37,6 +38,14 @@ class FirebaseOperationError(RuntimeError):
     """Raised when a Firebase Admin service operation fails."""
 
 
+class FirebaseAuthenticationError(RuntimeError):
+    """Raised when a supplied Firebase ID token is invalid or expired."""
+
+
+class FirebasePermissionError(RuntimeError):
+    """Raised when Firebase identifies a disabled account."""
+
+
 class FirebaseMessagingClient:
     """FCM sender bound to the initialized Firebase app."""
 
@@ -59,6 +68,27 @@ class FirebaseServices:
     auth: firebase_auth.Client
     firestore: firestore.Client
     messaging: FirebaseMessagingClient
+
+    def verify_id_token(self, id_token: str) -> dict:
+        """Verify a Firebase ID token and return its trusted claims."""
+        try:
+            return firebase_auth.verify_id_token(
+                id_token,
+                app=self.app,
+                check_revoked=True,
+            )
+        except firebase_auth.UserDisabledError as exc:
+            raise FirebasePermissionError("Firebase account is disabled") from exc
+        except (
+            firebase_auth.InvalidIdTokenError,
+            firebase_auth.ExpiredIdTokenError,
+            firebase_auth.RevokedIdTokenError,
+            firebase_auth.UserNotFoundError,
+        ) as exc:
+            raise FirebaseAuthenticationError("Firebase ID token is invalid") from exc
+        except Exception as exc:
+            logger.warning("Firebase ID token verification failed (%s)", type(exc).__name__)
+            raise FirebaseOperationError("Firebase ID token verification failed") from exc
 
 
 _services: FirebaseServices | None = None

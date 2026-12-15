@@ -17,6 +17,10 @@
 
 Mở **Quản lý học tập** trên máy ảo. APK: `app/build/outputs/apk/debug/app-debug.apk`. Để giữ dữ liệu khi cập nhật, dùng Run hoặc `adb install -r` cùng application ID/chữ ký; không uninstall hoặc Clear data. Lệnh `adb` trong hướng dẫn cần có Android SDK `platform-tools` trong PATH.
 
+### Firebase Authentication trên Android
+
+Trong Firebase Console, đăng ký ứng dụng Android với application ID `com.example.quanlycongviechoctap`, tải `google-services.json` rồi đặt tại `app/google-services.json`. Bật **Authentication → Sign-in method → Email/Password**. File này là cấu hình client Firebase; tuyệt đối không đặt service-account private key vào đây hoặc vào APK. Bản cũ vẫn mở ở chế độ khách. Tài liệu cấu hình và kiểm thử Emulator nằm ở [docs/firebase-auth.md](docs/firebase-auth.md).
+
 ### Chạy backend AI
 
 Yêu cầu Python 3.11 trở lên. Tạo môi trường một lần:
@@ -38,9 +42,9 @@ set +a
 uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
-`.env`, `.venv` và cache Python đã bị loại khỏi Git. Không truyền khóa bằng Gradle, `BuildConfig`, Android Studio, APK hoặc log. Trên emulator/thiết bị nối USB, mở một terminal khác và chạy `adb reverse tcp:8000 tcp:8000`; app mặc định gọi `http://127.0.0.1:8000`. Có thể đổi URL lúc build bằng `-PaiBaseUrl=http://127.0.0.1:8000`. Không mở backend demo ra mạng công cộng; backend demo chưa có xác thực người dùng.
+`.env`, `.venv` và cache Python đã bị loại khỏi Git. `GOOGLE_APPLICATION_CREDENTIALS` trỏ tới service-account JSON nằm ngoài repository; không truyền khóa bằng Gradle, `BuildConfig`, Android Studio, APK hoặc log. Trên emulator/thiết bị nối USB, mở một terminal khác và chạy `adb reverse tcp:8000 tcp:8000`; bản debug mặc định gọi `http://127.0.0.1:8000`. Có thể đổi URL debug bằng `-PaiBaseUrl=http://127.0.0.1:8000`. Backend trả `GET /v1/me` cho Firebase ID token hợp lệ và bảo vệ hai route AI. Chỉ bật `ALLOW_LOOPBACK_GUEST_AI=true` cho demo cục bộ; khách chỉ được gọi AI khi kết nối đến backend từ địa chỉ loopback. Không mở backend demo ra mạng công cộng. Bản release tắt HTTP rõ và nhận URL backend qua `-PreleaseAiBaseUrl=https://...`.
 
-Kiểm tra backend không gọi AI: `curl http://127.0.0.1:8000/health`. Trường `ai_configured` chỉ cho biết biến khóa có mặt, không xác minh khóa còn hạn mức. Chạy kiểm thử hợp đồng không dùng API key bằng `server/.venv/bin/python -m unittest discover -s server -p 'test_*.py' -v`. Để gọi AI thật cho cả hai chức năng, sau khi backend chạy:
+Kiểm tra backend không gọi AI: `curl http://127.0.0.1:8000/health`. Trường `ai_configured` chỉ cho biết biến khóa có mặt, không xác minh khóa còn hạn mức. Chạy kiểm thử hợp đồng không dùng API key bằng `server/.venv/bin/python -m unittest discover -s server -p 'test_*.py' -v`. Muốn gọi AI khi đang dùng khách, đặt `ALLOW_LOOPBACK_GUEST_AI=true` trong `server/.env` và chỉ bind backend vào `127.0.0.1`. Để gọi AI thật cho cả hai chức năng, sau khi backend chạy:
 
 ```sh
 server/.venv/bin/python server/integration_check.py
@@ -77,7 +81,7 @@ Nút **Quay lại** trở về màn hình trước. Tổng quan và Đề xuất
 - Không tạo kế hoạch nếu đã đến/quá hạn, thiếu hạn, hết bước cần làm hoặc không đủ số ngày. Khi dữ liệu đã thay đổi sau xem trước, từ chối lưu đề xuất cũ.
 - Lưu kế hoạch mới thay kế hoạch trước của nhiệm vụ. Sửa tên bước và dấu hoàn thành phản ánh trong kế hoạch đã lưu. Xóa bước xóa mục kế hoạch liên quan. **Đổi hạn nộp xóa kế hoạch cũ**; người dùng cần tạo và lưu đề xuất lại.
 - Xóa nhiệm vụ hoặc môn học xóa dây chuyền bước/kế hoạch; không ảnh hưởng môn khác. Hồ sơ khách tiếp tục dùng `study_planner.db`; schema hiện tại phiên bản 4, có migration 1→2→3→4. Mỗi tài khoản dùng một file database riêng có tên dẫn xuất an toàn từ UID. ID `Long` chỉ dùng trong file của hồ sơ; UUID ổn định dùng làm định danh đồng bộ. `syncVersion` của môn/nhiệm vụ khởi tạo ở 0 và tăng theo thay đổi có thể đồng bộ trong môn hoặc cụm nhiệm vụ.
-- P01 hiện giữ giao diện ở hồ sơ khách để không tự chuyển dữ liệu cũ sang tài khoản. Chỉ P02 mới nối UID Firebase với hồ sơ tài khoản. Thay hồ sơ sẽ làm mới các Flow, đưa điều hướng về Trang chủ và lập lại nhắc việc cho đúng hồ sơ; thông tin nhận dạng của hồ sơ không được ghi vào log.
+- P02 nối UID Firebase với hồ sơ Room riêng; tên database dùng khóa dẫn xuất an toàn từ UID. App chờ Firebase khôi phục phiên trước khi hiện dữ liệu. Hồ sơ khách cũ `study_planner.db` vẫn nguyên vẹn; đăng nhập không tự tải dữ liệu lên máy chủ. Đổi hồ sơ làm mới các Flow, đưa điều hướng về Trang chủ và hủy lịch/notification của hồ sơ cũ; thông tin nhận dạng không được ghi vào log.
 - Sao lưu Android chỉ mang theo database khách `study_planner.db`. File database từng tài khoản, lựa chọn hồ sơ, trạng thái nhắc cục bộ và dữ liệu WorkManager không được khôi phục sang thiết bị/hồ sơ khác. Sau khi cài lại, dữ liệu khách có thể được Android khôi phục; lịch nhắc được tạo lại từ Room khi app mở.
 
 ### AI và sử dụng khi offline

@@ -5,6 +5,8 @@ import com.example.quanlycongviechoctap.data.local.entity.StepEntity
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import com.example.quanlycongviechoctap.auth.awaitResult
+import com.google.firebase.auth.FirebaseAuth
 import java.time.LocalDate
 import java.util.Locale
 import org.json.JSONArray
@@ -13,6 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class AiServiceException(message: String, cause: Throwable? = null) : IOException(message, cause)
+
+internal data class AiHttpResponse(val status: Int, val body: String)
 
 interface AiStudyService {
     suspend fun suggestSteps(
@@ -34,7 +38,10 @@ interface AiStudyService {
 class AiStudyClient(
     private val baseUrl: String = BuildConfig.AI_BASE_URL,
     private val connectTimeoutMillis: Int = 5_000,
-    private val readTimeoutMillis: Int = 60_000
+    private val readTimeoutMillis: Int = 60_000,
+    private val tokenProvider: suspend (forceRefresh: Boolean) -> String? = { forceRefresh ->
+        FirebaseAuth.getInstance().currentUser?.getIdToken(forceRefresh)?.awaitResult()?.token
+    }
 ) : AiStudyService {
     override suspend fun suggestSteps(
         taskTitle: String,
@@ -90,7 +97,42 @@ class AiStudyClient(
         )
     }
 
-    private fun post(path: String, body: JSONObject): JSONObject {
+    private suspend fun post(path: String, body: JSONObject): JSONObject {
+        val result = postRaw(path, body.toString())
+        return runCatching { JSONObject(result.body) }
+            .getOrElse { throw AiServiceException("AI service returned invalid JSON", it) }
+    }
+
+    internal suspend fun postRaw(path: String, body: String): AiHttpResponse {
+        val initialToken = try {
+            tokenProvider(false)
+        } catch (error: Exception) {
+            throw AiServiceException("Không lấy được phiên Firebase để gọi dịch vụ AI", error)
+        }
+        var result = postOnce(path, body, initialToken)
+        if (result.status == HttpURLConnection.HTTP_UNAUTHORIZED && initialToken != null) {
+            val refreshedToken = try {
+                tokenProvider(true)
+            } catch (error: Exception) {
+                throw AiServiceException("Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.", error)
+            } ?: throw AiServiceException("Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.")
+            result = postOnce(path, body, refreshedToken)
+        }
+        if (result.status !in 200..299) {
+            throw AiServiceException(
+                when (result.status) {
+                    HttpURLConnection.HTTP_UNAUTHORIZED -> "Cần đăng nhập để gọi dịch vụ AI"
+                    HttpURLConnection.HTTP_FORBIDDEN -> "Tài khoản không có quyền gọi dịch vụ AI"
+                    503 -> "AI service is not configured"
+                    504 -> "AI request timed out"
+                    else -> "AI service returned HTTP ${result.status}"
+                }
+            )
+        }
+        return result
+    }
+
+    private fun postOnce(path: String, body: String, token: String?): AiHttpResponse {
         val connection = (URL(baseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection)
         try {
             connection.requestMethod = "POST"
@@ -99,20 +141,12 @@ class AiStudyClient(
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             connection.setRequestProperty("Accept", "application/json")
-            connection.outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(body.toString()) }
+            if (!token.isNullOrBlank()) connection.setRequestProperty("Authorization", "Bearer $token")
+            connection.outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(body) }
             val status = connection.responseCode
-            if (status !in 200..299) {
-                throw AiServiceException(
-                    when (status) {
-                        503 -> "AI service is not configured"
-                        504 -> "AI request timed out"
-                        else -> "AI service returned HTTP $status"
-                    }
-                )
-            }
+            if (status !in 200..299) return AiHttpResponse(status, "")
             val text = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            return runCatching { JSONObject(text) }
-                .getOrElse { throw AiServiceException("AI service returned invalid JSON", it) }
+            return AiHttpResponse(status, text)
         } catch (error: AiServiceException) {
             throw error
         } catch (error: Exception) {

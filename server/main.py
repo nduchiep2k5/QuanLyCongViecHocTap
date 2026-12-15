@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
 import logging
 import os
@@ -10,20 +11,25 @@ from contextlib import asynccontextmanager
 from datetime import date
 from typing import Annotated, AsyncIterator
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from openai import APIError, AsyncOpenAI
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from firebase_services import (
     FirebaseConfigurationError,
+    FirebaseAuthenticationError,
     FirebaseInitializationError,
     FirebaseNotConfiguredError,
+    FirebaseOperationError,
+    FirebasePermissionError,
     FirebaseServices,
     initialize_firebase,
 )
 
 logger = logging.getLogger("study_ai")
 AI_TIMEOUT_SECONDS = float(os.getenv("AI_TIMEOUT_SECONDS", "25"))
+bearer_scheme = HTTPBearer(auto_error=False)
 MAX_STEPS = 12
 MIN_STEPS = 3
 
@@ -34,7 +40,9 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     try:
         application.state.firebase = initialize_firebase()
     except FirebaseNotConfiguredError:
-        logger.info("Firebase Admin SDK is disabled because credentials are not configured")
+        logger.info(
+            "Firebase Admin SDK credentials are missing; authenticated routes will report setup guidance"
+        )
     except (FirebaseConfigurationError, FirebaseInitializationError) as exc:
         # Keep the existing AI API available when optional Firebase setup is invalid.
         logger.warning("Firebase Admin SDK is unavailable (%s)", type(exc).__name__)
@@ -42,6 +50,73 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Study Planner AI", version="1.0.0", lifespan=lifespan)
+auth_router = APIRouter(prefix="/v1", tags=["authentication"])
+
+
+def _firebase_identity(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None,
+) -> dict:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(
+            status_code=401,
+            detail="A Firebase ID token is required",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    services: FirebaseServices | None = getattr(request.app.state, "firebase", None)
+    if services is None:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Firebase Admin SDK is unavailable. Set GOOGLE_APPLICATION_CREDENTIALS "
+                "to a readable service-account JSON file for this Firebase project."
+            ),
+        )
+    try:
+        claims = services.verify_id_token(credentials.credentials)
+    except FirebaseAuthenticationError as exc:
+        raise HTTPException(
+            status_code=401,
+            detail="Firebase ID token is invalid, expired, or revoked",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+    except FirebasePermissionError as exc:
+        raise HTTPException(status_code=403, detail="Firebase account is disabled") from exc
+    except FirebaseOperationError as exc:
+        logger.warning("Firebase authentication is unavailable (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Firebase token verification is unavailable") from exc
+
+    # The Admin SDK adds uid to verified claims. Never accept identity from request data.
+    uid = claims.get("uid")
+    if not isinstance(uid, str) or not uid.strip():
+        raise HTTPException(status_code=401, detail="Firebase ID token has no user identity")
+    return {"uid": uid}
+
+
+def require_authenticated_identity(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> dict:
+    return _firebase_identity(request, credentials)
+
+
+def _guest_ai_demo_enabled(request: Request) -> bool:
+    if os.getenv("ALLOW_LOOPBACK_GUEST_AI", "false").strip().lower() not in {"1", "true", "yes"}:
+        return False
+    host = request.client.host if request.client is not None else ""
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def require_ai_identity(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> dict | None:
+    if credentials is None and _guest_ai_demo_enabled(request):
+        return None
+    return _firebase_identity(request, credentials)
 
 
 class BreakdownRequest(BaseModel):
@@ -151,8 +226,21 @@ async def health(request: Request) -> dict[str, bool | str]:
     }
 
 
+@auth_router.get("/me")
+async def current_user(
+    identity: dict = Depends(require_authenticated_identity),
+) -> dict[str, str]:
+    return {"uid": identity["uid"]}
+
+
+app.include_router(auth_router)
+
+
 @app.post("/ai/task-breakdown", response_model=BreakdownResponse)
-async def task_breakdown(request: BreakdownRequest) -> BreakdownResponse:
+async def task_breakdown(
+    request: BreakdownRequest,
+    _identity: dict | None = Depends(require_ai_identity),
+) -> BreakdownResponse:
     data = request.model_dump()
     result = await _generate_json(
         "Break a student's task into 3 to 12 concrete, ordered, achievable steps. "
@@ -178,7 +266,10 @@ async def task_breakdown(request: BreakdownRequest) -> BreakdownResponse:
 
 
 @app.post("/ai/study-plan", response_model=PlanResponse)
-async def study_plan(request: PlanRequest) -> PlanResponse:
+async def study_plan(
+    request: PlanRequest,
+    _identity: dict | None = Depends(require_ai_identity),
+) -> PlanResponse:
     index_to_step_id = {index: step.id for index, step in enumerate(request.steps, start=1)}
     model_payload = request.model_dump(mode="json")
     # Short sequential identifiers are easier for the model to copy accurately than Room IDs.
