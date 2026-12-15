@@ -10,15 +10,16 @@ import android.widget.Spinner
 import android.widget.TextView
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.quanlycongviechoctap.R
 import com.example.quanlycongviechoctap.SectionNavigator
-import com.example.quanlycongviechoctap.StudyApplication
 import com.example.quanlycongviechoctap.data.*
 import com.example.quanlycongviechoctap.data.local.entity.SubjectEntity
 import com.example.quanlycongviechoctap.ui.AppSection
+import com.example.quanlycongviechoctap.ui.StudyViewModel
 import com.example.quanlycongviechoctap.ui.progress.formatTaskProgress
 import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.delay
@@ -30,6 +31,7 @@ import java.text.DateFormat
 import java.util.Date
 
 class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
+    private val studyViewModel: StudyViewModel by activityViewModels()
     private val filter = MutableStateFlow(DashboardFilter())
     private var subjectOptions: List<SubjectEntity> = emptyList()
     private val priorities = listOf(null, 0, 1, 2)
@@ -70,12 +72,11 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
             listOf(R.id.dashboard_subject_filter, R.id.dashboard_priority_filter, R.id.dashboard_status_filter)
                 .forEach { view.findViewById<Spinner>(it).setSelection(0) }
         }
-        val repository = (requireActivity().application as StudyApplication).repository
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 val clock = flow { while (true) { emit(System.currentTimeMillis()); delay(15_000) } }
                 var previous: Pair<DashboardSummary, List<SubjectEntity>>? = null
-                combine(repository.observeTaskProgress(), repository.observeSubjects(), filter, clock) { tasks, subjects, selection, now ->
+                combine(studyViewModel.taskProgress, studyViewModel.subjects, filter, clock) { tasks, subjects, selection, now ->
                     Triple(DashboardCalculator.calculate(tasks, selection, now), subjects, now)
                 }.collect { (summary, subjects, now) ->
                     if (summary to subjects != previous) {

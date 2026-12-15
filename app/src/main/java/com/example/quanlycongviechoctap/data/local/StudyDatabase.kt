@@ -14,10 +14,11 @@ import com.example.quanlycongviechoctap.data.local.entity.PlanEntryEntity
 import com.example.quanlycongviechoctap.data.local.entity.StepEntity
 import com.example.quanlycongviechoctap.data.local.entity.SubjectEntity
 import com.example.quanlycongviechoctap.data.local.entity.TaskEntity
+import java.util.UUID
 
 @Database(
     entities = [SubjectEntity::class, TaskEntity::class, StepEntity::class, PlanEntryEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class StudyDatabase : RoomDatabase() {
@@ -27,16 +28,25 @@ abstract class StudyDatabase : RoomDatabase() {
     abstract fun planEntryDao(): PlanEntryDao
 
     companion object {
-        @Volatile
-        private var instance: StudyDatabase? = null
+        private val instances = mutableMapOf<String, StudyDatabase>()
 
-        fun getDatabase(context: Context): StudyDatabase {
-            return instance ?: synchronized(this) {
-                instance ?: Room.databaseBuilder(
+        fun getDatabase(context: Context): StudyDatabase =
+            getDatabase(context, StudyProfile.GUEST)
+
+        fun getDatabase(context: Context, profile: StudyProfile): StudyDatabase =
+            synchronized(instances) {
+                instances[profile.storageKey] ?: Room.databaseBuilder(
                     context.applicationContext,
                     StudyDatabase::class.java,
-                    "study_planner.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
+                    profile.databaseName
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .build()
+                    .also { instances[profile.storageKey] = it }
+            }
+
+        fun closeDatabase(profile: StudyProfile) {
+            synchronized(instances) {
+                instances.remove(profile.storageKey)?.close()
             }
         }
 
@@ -57,6 +67,42 @@ abstract class StudyDatabase : RoomDatabase() {
                     "CREATE UNIQUE INDEX IF NOT EXISTS index_plan_entries_stepId " +
                         "ON plan_entries(stepId)"
                 )
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE subjects ADD COLUMN syncId TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE subjects ADD COLUMN syncVersion INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN syncId TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN syncVersion INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE steps ADD COLUMN syncId TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE plan_entries ADD COLUMN syncId TEXT NOT NULL DEFAULT ''")
+
+                assignSyncIds(db, "subjects")
+                assignSyncIds(db, "tasks")
+                assignSyncIds(db, "steps")
+                assignSyncIds(db, "plan_entries")
+
+                listOf("subjects", "tasks", "steps", "plan_entries").forEach { table ->
+                    db.execSQL(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS `index_${table}_syncId` " +
+                            "ON `$table` (`syncId`)"
+                    )
+                }
+            }
+        }
+
+        private fun assignSyncIds(db: SupportSQLiteDatabase, table: String) {
+            // Table names are fixed above. UUIDs are generated in Kotlin for canonical UUID format.
+            db.query("SELECT id FROM `$table`").use { rows ->
+                val update = db.compileStatement("UPDATE `$table` SET syncId = ? WHERE id = ?")
+                while (rows.moveToNext()) {
+                    update.bindString(1, UUID.randomUUID().toString())
+                    update.bindLong(2, rows.getLong(0))
+                    update.executeUpdateDelete()
+                    update.clearBindings()
+                }
             }
         }
     }

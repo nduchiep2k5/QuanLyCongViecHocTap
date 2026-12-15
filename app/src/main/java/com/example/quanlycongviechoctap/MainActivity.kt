@@ -3,6 +3,9 @@ package com.example.quanlycongviechoctap
 import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.example.quanlycongviechoctap.ui.AppSection
@@ -11,6 +14,8 @@ import com.example.quanlycongviechoctap.ui.subjects.SubjectsFragment
 import com.example.quanlycongviechoctap.ui.tasks.TasksFragment
 import com.example.quanlycongviechoctap.ui.progress.StepsProgressFragment
 import com.example.quanlycongviechoctap.ui.plan.StudyPlanFragment
+import com.example.quanlycongviechoctap.data.local.StudyProfile
+import kotlinx.coroutines.launch
 
 interface SectionNavigator {
     fun openSection(section: AppSection)
@@ -19,6 +24,8 @@ interface SectionNavigator {
 }
 
 class MainActivity : AppCompatActivity(), SectionNavigator {
+    private var renderedProfileKey: String? = null
+
     override fun openStudyPlan() {
         supportFragmentManager.beginTransaction()
             .setReorderingAllowed(true)
@@ -47,18 +54,50 @@ class MainActivity : AppCompatActivity(), SectionNavigator {
             insets
         }
 
+        val studyApplication = application as StudyApplication
+        renderedProfileKey = studyApplication.profileSession.current.storageKey
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                studyApplication.profileSession.activeProfile.collect {
+                    resetNavigationIfProfileChanged()
+                }
+            }
+        }
+
         if (savedInstanceState == null) {
             supportFragmentManager.beginTransaction()
                 .setReorderingAllowed(true)
                 .replace(R.id.fragment_container, HomeFragment())
                 .commit()
-            if (intent.getBooleanExtra("open_reminders", false)) openSection(AppSection.REMINDERS)
+            if (intent.getBooleanExtra("open_reminders", false)) {
+                val notificationProfile = intent.getStringExtra("profileKey") ?: StudyProfile.GUEST_KEY
+                if (notificationProfile == studyApplication.profileSession.current.storageKey) {
+                    openSection(AppSection.REMINDERS)
+                }
+            }
         }
     }
 
     override fun onResume() {
         super.onResume()
+        resetNavigationIfProfileChanged()
         (application as StudyApplication).refreshReminders()
+    }
+
+    private fun resetNavigationIfProfileChanged() {
+        val currentKey = (application as StudyApplication).profileSession.current.storageKey
+        if (renderedProfileKey == currentKey || supportFragmentManager.isStateSaved) return
+        renderedProfileKey = currentKey
+        supportFragmentManager.popBackStackImmediate(
+            null,
+            androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE
+        )
+        if (supportFragmentManager.findFragmentById(R.id.fragment_container) !is HomeFragment) {
+            supportFragmentManager.beginTransaction()
+                .setReorderingAllowed(true)
+                .replace(R.id.fragment_container, HomeFragment())
+                .commit()
+        }
     }
 
     override fun openSection(section: AppSection) {

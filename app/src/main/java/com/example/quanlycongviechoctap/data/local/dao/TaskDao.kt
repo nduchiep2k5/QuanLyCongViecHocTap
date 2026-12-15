@@ -23,8 +23,14 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): TaskEntity?
 
-    @Query("UPDATE tasks SET status = :status WHERE id = :id")
-    suspend fun updateStatus(id: Long, status: String)
+    @Query("UPDATE tasks SET status = :status, syncVersion = syncVersion + 1 WHERE id = :id")
+    suspend fun updateStatusAndIncrementSyncVersion(id: Long, status: String)
+
+    @Query("UPDATE tasks SET status = :status, syncVersion = syncVersion + 1 WHERE id = :id AND status != :status")
+    suspend fun updateManualStatus(id: Long, status: String): Int
+
+    @Query("UPDATE tasks SET syncVersion = syncVersion + 1 WHERE id = :id")
+    suspend fun incrementSyncVersion(id: Long)
 
     @Query("SELECT COUNT(*) FROM tasks WHERE subjectId = :subjectId")
     suspend fun countBySubject(subjectId: Long): Int

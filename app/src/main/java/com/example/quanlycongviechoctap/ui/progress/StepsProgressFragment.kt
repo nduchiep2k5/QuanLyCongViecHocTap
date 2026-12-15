@@ -21,6 +21,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.quanlycongviechoctap.R
 import com.example.quanlycongviechoctap.data.TaskProgressSummary
+import com.example.quanlycongviechoctap.ui.ProfileBoundStepSuggestions
 import com.example.quanlycongviechoctap.data.local.entity.StepEntity
 import com.example.quanlycongviechoctap.data.local.entity.SubjectEntity
 import com.example.quanlycongviechoctap.data.local.entity.TaskEntity
@@ -198,14 +199,14 @@ class StepsProgressFragment : Fragment() {
         }
     }
 
-    private fun showAiStepReview(taskId: Long, suggestions: List<String>) {
+    private fun showAiStepReview(taskId: Long, suggestions: ProfileBoundStepSuggestions) {
         val editor = EditText(requireContext()).apply {
             id = R.id.ai_steps_editor
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                 InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             minLines = 5
             maxLines = 12
-            setText(suggestions.joinToString("\n"))
+            setText(suggestions.titles.joinToString("\n"))
             setSelection(text.length)
         }
         val dialog = MaterialAlertDialogBuilder(requireContext())
@@ -231,7 +232,10 @@ class StepsProgressFragment : Fragment() {
                 save.isEnabled = false
                 viewLifecycleOwner.lifecycleScope.launch {
                     try {
-                        val inserted = studyViewModel.saveSuggestedSteps(taskId, titles)
+                        val inserted = studyViewModel.saveSuggestedSteps(
+                            taskId,
+                            suggestions.copy(titles = titles)
+                        )
                         dialog.dismiss()
                         Toast.makeText(
                             requireContext(),

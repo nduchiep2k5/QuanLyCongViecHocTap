@@ -13,6 +13,12 @@ interface PlanEntryDao {
     @Query("SELECT * FROM plan_entries WHERE taskId = :taskId ORDER BY plannedStartMillis")
     fun observeByTask(taskId: Long): Flow<List<PlanEntryEntity>>
 
+    @Query("SELECT * FROM plan_entries WHERE taskId = :taskId ORDER BY plannedStartMillis")
+    suspend fun getByTask(taskId: Long): List<PlanEntryEntity>
+
+    @Query("SELECT * FROM plan_entries WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): PlanEntryEntity?
+
     @Query("""
         SELECT plan_entries.id AS id,
                plan_entries.taskId AS taskId,

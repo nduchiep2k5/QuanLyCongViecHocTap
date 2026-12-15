@@ -143,16 +143,25 @@ class FinalFlowTest {
         try {
             val task = TaskEntity(id = id, subjectId = id, title = "Nhắc bị từ chối", dueAtMillis = System.currentTimeMillis() + 600_000, reminderMinutes = 1440)
             db.taskDao().save(task)
-            db.taskDao().save(task.copy(id = id + 1, title = "Quá hạn fixture", dueAtMillis = System.currentTimeMillis() - 600_000))
+            db.taskDao().save(task.copy(
+                id = id + 1,
+                title = "Quá hạn fixture",
+                dueAtMillis = System.currentTimeMillis() - 600_000,
+                syncId = java.util.UUID.randomUUID().toString()
+            ))
             val worker = TestListenableWorkerBuilder<ReminderWorker>(context)
-                .setInputData(workDataOf("taskId" to id, "key" to ReminderPolicy.key(task))).build()
+                .setInputData(workDataOf(
+                    "profileKey" to (context.applicationContext as StudyApplication).profileSession.current.storageKey,
+                    "taskId" to id,
+                    "key" to ReminderPolicy.key(task)
+                )).build()
             assertEquals(androidx.work.ListenableWorker.Result.success(), worker.doWork())
             assertNull(db.taskDao().getById(id)!!.notifiedReminderKey)
             ActivityScenario.launch(MainActivity::class.java).use {
                 onView(withId(R.id.card_reminders)).perform(scrollTo(), click())
                 awaitText(R.id.reminders_permission_status, context.getString(R.string.reminder_permission_disabled))
-                onView(withId(R.id.reminders_upcoming)).check(matches(hasDescendant(withSubstring(task.title))))
-                onView(withId(R.id.reminders_overdue)).check(matches(hasDescendant(withSubstring("Quá hạn fixture"))))
+                awaitDescendant(R.id.reminders_upcoming, task.title)
+                awaitDescendant(R.id.reminders_overdue, "Quá hạn fixture")
             }
         } finally { repo.deleteSubject(id) }
     }
@@ -210,6 +219,19 @@ class FinalFlowTest {
         while (true) {
             try { onView(withId(id)).check(matches(isEnabled())); return }
             catch (error: Throwable) {
+                if (SystemClock.uptimeMillis() >= end) throw error
+                SystemClock.sleep(50)
+            }
+        }
+    }
+
+    private fun awaitDescendant(parentId: Int, text: String) {
+        val end = SystemClock.uptimeMillis() + 5000
+        while (true) {
+            try {
+                onView(withId(parentId)).check(matches(hasDescendant(withSubstring(text))))
+                return
+            } catch (error: Throwable) {
                 if (SystemClock.uptimeMillis() >= end) throw error
                 SystemClock.sleep(50)
             }

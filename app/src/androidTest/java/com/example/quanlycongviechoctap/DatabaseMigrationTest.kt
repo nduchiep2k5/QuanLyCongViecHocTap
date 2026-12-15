@@ -34,7 +34,11 @@ class DatabaseMigrationTest {
             old.version = 1
         }
         val db = Room.databaseBuilder(context, StudyDatabase::class.java, name)
-            .addMigrations(StudyDatabase.MIGRATION_1_2, StudyDatabase.MIGRATION_2_3).build()
+            .addMigrations(
+                StudyDatabase.MIGRATION_1_2,
+                StudyDatabase.MIGRATION_2_3,
+                StudyDatabase.MIGRATION_3_4
+            ).build()
         try {
             val task = db.taskDao().getById(1)!!
             assertEquals("Bài tập lớn", task.title)
@@ -71,7 +75,7 @@ class DatabaseMigrationTest {
             old.version = 2
         }
         val db = Room.databaseBuilder(context, StudyDatabase::class.java, name)
-            .addMigrations(StudyDatabase.MIGRATION_2_3).build()
+            .addMigrations(StudyDatabase.MIGRATION_2_3, StudyDatabase.MIGRATION_3_4).build()
         try {
             val task = db.taskDao().getById(1)!!
             assertEquals("Bài tập", task.title)
@@ -84,5 +88,83 @@ class DatabaseMigrationTest {
             assertTrue(db.stepDao().getByTask(1).isEmpty())
             assertTrue(db.planEntryDao().observeByTask(1).first().isEmpty())
         } finally { db.close(); context.deleteDatabase(name) }
+    }
+
+    @Test fun version3UpgradePreservesRowsRelationsReminderAndStableSyncIds() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "migration-v3-${UUID.randomUUID()}.db"
+        val file = context.getDatabasePath(name)
+        file.parentFile!!.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+            old.execSQL("CREATE TABLE `subjects` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `subjectName` TEXT NOT NULL, `colorHex` TEXT NOT NULL)")
+            old.execSQL("CREATE TABLE `tasks` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `subjectId` INTEGER NOT NULL, `title` TEXT NOT NULL, `description` TEXT NOT NULL, `dueAtMillis` INTEGER, `priority` INTEGER NOT NULL, `status` TEXT NOT NULL, `reminderMinutes` INTEGER, `notifiedReminderKey` TEXT, FOREIGN KEY(`subjectId`) REFERENCES `subjects`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+            old.execSQL("CREATE INDEX `index_tasks_subjectId` ON `tasks` (`subjectId`)")
+            old.execSQL("CREATE TABLE `steps` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `taskId` INTEGER NOT NULL, `title` TEXT NOT NULL, `position` INTEGER NOT NULL, `isCompleted` INTEGER NOT NULL, FOREIGN KEY(`taskId`) REFERENCES `tasks`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+            old.execSQL("CREATE INDEX `index_steps_taskId` ON `steps` (`taskId`)")
+            old.execSQL("CREATE TABLE `plan_entries` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `taskId` INTEGER NOT NULL, `plannedStartMillis` INTEGER NOT NULL, `plannedEndMillis` INTEGER NOT NULL, `note` TEXT NOT NULL, `stepId` INTEGER, FOREIGN KEY(`taskId`) REFERENCES `tasks`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(`stepId`) REFERENCES `steps`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+            old.execSQL("CREATE INDEX `index_plan_entries_taskId` ON `plan_entries` (`taskId`)")
+            old.execSQL("CREATE UNIQUE INDEX `index_plan_entries_stepId` ON `plan_entries` (`stepId`)")
+            old.execSQL("INSERT INTO subjects VALUES (1, 'Android', '#5146E5')")
+            old.execSQL("INSERT INTO tasks VALUES (10, 1, 'Bài tập lớn', 'Mô tả cũ', 1800000000000, 2, 'IN_PROGRESS', 60, 'legacy-reminder-key')")
+            old.execSQL("INSERT INTO tasks VALUES (11, 1, 'Bài đọc', '', 1800000001000, 0, 'TODO', NULL, NULL)")
+            old.execSQL("INSERT INTO steps VALUES (20, 10, 'Phân tích', 0, 1)")
+            old.execSQL("INSERT INTO steps VALUES (21, 10, 'Thiết kế', 1, 0)")
+            old.execSQL("INSERT INTO steps VALUES (22, 11, 'Đọc chương 1', 0, 0)")
+            old.execSQL("INSERT INTO plan_entries VALUES (30, 10, 1700000000000, 1700086400000, 'Lịch lịch sử', NULL)")
+            old.version = 3
+        }
+
+        fun openCurrent() = Room.databaseBuilder(context, StudyDatabase::class.java, name)
+            .addMigrations(
+                StudyDatabase.MIGRATION_1_2,
+                StudyDatabase.MIGRATION_2_3,
+                StudyDatabase.MIGRATION_3_4
+            ).build()
+
+        var db = openCurrent()
+        try {
+            assertEquals(1, db.subjectDao().observeCount().first())
+            assertEquals(2, db.taskDao().observeCount().first())
+            assertEquals(3, db.stepDao().observeCount().first())
+            assertEquals(1, db.planEntryDao().observeCount().first())
+            assertEquals("Bài tập lớn", db.taskDao().getById(10)!!.title)
+            assertEquals("Mô tả cũ", db.taskDao().getById(10)!!.description)
+            assertEquals(60, db.taskDao().getById(10)!!.reminderMinutes)
+            assertEquals("legacy-reminder-key", db.taskDao().getById(10)!!.notifiedReminderKey)
+            assertEquals(listOf("Phân tích", "Thiết kế"), db.stepDao().getByTask(10).map { it.title })
+            val historicalPlan = db.planEntryDao().getByTask(10).single()
+            assertEquals("Lịch lịch sử", historicalPlan.note)
+            assertNull(historicalPlan.stepId)
+
+            val idsBeforeRestart = buildList {
+                add(db.subjectDao().getById(1)!!.syncId)
+                add(db.taskDao().getById(10)!!.syncId)
+                add(db.taskDao().getById(11)!!.syncId)
+                addAll(db.stepDao().getByTask(10).map { it.syncId })
+                addAll(db.stepDao().getByTask(11).map { it.syncId })
+                add(historicalPlan.syncId)
+            }
+            assertEquals(idsBeforeRestart.size, idsBeforeRestart.toSet().size)
+            assertTrue(idsBeforeRestart.all { id ->
+                id.isNotBlank() && runCatching { UUID.fromString(id) }.isSuccess
+            })
+            assertEquals(0L, db.subjectDao().getById(1)!!.syncVersion)
+            assertEquals(0L, db.taskDao().getById(10)!!.syncVersion)
+            db.close()
+
+            db = openCurrent()
+            val idsAfterRestart = buildList {
+                add(db.subjectDao().getById(1)!!.syncId)
+                add(db.taskDao().getById(10)!!.syncId)
+                add(db.taskDao().getById(11)!!.syncId)
+                addAll(db.stepDao().getByTask(10).map { it.syncId })
+                addAll(db.stepDao().getByTask(11).map { it.syncId })
+                add(db.planEntryDao().getByTask(10).single().syncId)
+            }
+            assertEquals(idsBeforeRestart, idsAfterRestart)
+        } finally {
+            db.close()
+            context.deleteDatabase(name)
+        }
     }
 }

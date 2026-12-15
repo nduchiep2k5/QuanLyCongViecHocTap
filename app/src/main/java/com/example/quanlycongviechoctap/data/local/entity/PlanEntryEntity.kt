@@ -1,9 +1,11 @@
 package com.example.quanlycongviechoctap.data.local.entity
 
 import androidx.room.Entity
+import androidx.room.ColumnInfo
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import java.util.UUID
 
 @Entity(
     tableName = "plan_entries",
@@ -23,7 +25,8 @@ import androidx.room.PrimaryKey
     ],
     indices = [
         Index(value = ["taskId"]),
-        Index(value = ["stepId"], unique = true)
+        Index(value = ["stepId"], unique = true),
+        Index(value = ["syncId"], unique = true)
     ]
 )
 data class PlanEntryEntity(
@@ -32,5 +35,6 @@ data class PlanEntryEntity(
     val plannedStartMillis: Long,
     val plannedEndMillis: Long,
     val note: String = "",
-    val stepId: Long? = null
+    val stepId: Long? = null,
+    @ColumnInfo(defaultValue = "''") val syncId: String = UUID.randomUUID().toString()
 )

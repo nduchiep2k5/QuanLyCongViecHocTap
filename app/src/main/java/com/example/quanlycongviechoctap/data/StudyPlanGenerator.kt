@@ -20,7 +20,9 @@ sealed interface StudyPlanProposal {
         val zoneId: ZoneId,
         val sourceDate: LocalDate,
         val sourceSteps: List<StepEntity>,
-        val days: List<StudyPlanDay>
+        val days: List<StudyPlanDay>,
+        /** Origin profile binding prevents a preview from being applied to another profile. */
+        val profileKey: String = "guest"
     ) : StudyPlanProposal
 
     data class InvalidDailyLimit(val value: Int) : StudyPlanProposal

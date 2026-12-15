@@ -65,7 +65,17 @@ class StudyRepository(
             }
         }
 
-    suspend fun saveSubject(subject: SubjectEntity) = subjectDao.save(subject)
+    suspend fun saveSubject(subject: SubjectEntity) = database.withTransaction {
+        val current = if (subject.id > 0L) subjectDao.getById(subject.id) else null
+        subjectDao.save(
+            if (current == null) subject else subject.copy(
+                syncId = current.syncId,
+                syncVersion = current.syncVersion + if (
+                    subject.subjectName != current.subjectName || subject.colorHex != current.colorHex
+                ) 1 else 0
+            )
+        )
+    }
 
     suspend fun saveTask(task: TaskEntity) {
         database.withTransaction {
@@ -80,13 +90,25 @@ class StudyRepository(
             val status = progressCalculator.statusAfterStepChange(
                 current, stepDao.getByTask(task.id)
             )
+            val versionChanged = task.title != current.title ||
+                task.description != current.description ||
+                task.dueAtMillis != current.dueAtMillis ||
+                task.priority != current.priority ||
+                task.reminderMinutes != current.reminderMinutes ||
+                status != current.status
             if (task.id > 0 && current.dueAtMillis != task.dueAtMillis) {
                 planEntryDao.deleteByTaskId(task.id)
             }
             val sameReminder = current.dueAtMillis == task.dueAtMillis &&
                 current.reminderMinutes == task.reminderMinutes
-            taskDao.save(task.copy(status = status,
-                notifiedReminderKey = if (sameReminder) current.notifiedReminderKey else null))
+            taskDao.save(
+                task.copy(
+                    status = status,
+                    notifiedReminderKey = if (sameReminder) current.notifiedReminderKey else null,
+                    syncId = current.syncId,
+                    syncVersion = current.syncVersion + if (versionChanged) 1 else 0
+                )
+            )
         }
     }
 
@@ -126,7 +148,6 @@ class StudyRepository(
 
         val today = java.time.Instant.ofEpochMilli(nowMillis).atZone(proposal.zoneId).toLocalDate()
         val dueAtMillis = task.dueAtMillis
-            ?: return@withTransaction StudyPlanSaveResult.StaleProposal
         val dueDate = java.time.Instant.ofEpochMilli(dueAtMillis)
             .atZone(proposal.zoneId).toLocalDate()
         val proposedSteps = proposal.days.flatMap { day -> day.steps.map { day.date to it } }
@@ -144,6 +165,10 @@ class StudyRepository(
             return@withTransaction StudyPlanSaveResult.StaleProposal
         }
 
+        val oldEntries = planEntryDao.getByTask(proposal.taskId)
+        val existingEntries = oldEntries
+            .mapNotNull { entry -> entry.stepId?.let { it to entry } }
+            .toMap()
         val entries = proposal.days.flatMap { day ->
             val startMillis = day.date.atStartOfDay(proposal.zoneId)
                 .toInstant()
@@ -153,10 +178,14 @@ class StudyRepository(
                 .toEpochMilli()
             day.steps.map { step ->
                 PlanEntryEntity(
+                    id = existingEntries[step.id]?.id ?: 0L,
                     taskId = proposal.taskId,
                     plannedStartMillis = startMillis,
                     plannedEndMillis = endMillis,
-                    stepId = step.id
+                    note = existingEntries[step.id]?.note.orEmpty(),
+                    stepId = step.id,
+                    syncId = existingEntries[step.id]?.syncId
+                        ?: java.util.UUID.randomUUID().toString()
                 )
             }
         }
@@ -164,8 +193,16 @@ class StudyRepository(
             return@withTransaction StudyPlanSaveResult.StaleProposal
         }
 
-        planEntryDao.deleteByTaskId(proposal.taskId)
-        planEntryDao.insertAll(entries)
+        val planChanged = oldEntries.size != entries.size || entries.any { entry ->
+            val old = entry.stepId?.let(existingEntries::get)
+            old == null || old.plannedStartMillis != entry.plannedStartMillis ||
+                old.plannedEndMillis != entry.plannedEndMillis || old.note != entry.note
+        }
+        if (planChanged) {
+            planEntryDao.deleteByTaskId(proposal.taskId)
+            planEntryDao.insertAll(entries)
+            taskDao.save(task.copy(syncVersion = task.syncVersion + 1))
+        }
         StudyPlanSaveResult.Saved(entries.size)
     }
 
@@ -254,7 +291,7 @@ class StudyRepository(
         database.withTransaction {
             val task = taskDao.getById(taskId) ?: return@withTransaction false
             if (stepDao.getByTask(taskId).isNotEmpty()) return@withTransaction false
-            taskDao.updateStatus(
+            taskDao.updateManualStatus(
                 taskId,
                 if (completed) TaskStatus.COMPLETED else TaskStatus.TODO
             )
@@ -264,7 +301,10 @@ class StudyRepository(
     private suspend fun refreshTaskStatus(taskId: Long) {
         val task = taskDao.getById(taskId) ?: return
         val steps = stepDao.getByTask(taskId)
-        taskDao.updateStatus(taskId, progressCalculator.statusAfterStepChange(task, steps))
+        taskDao.updateStatusAndIncrementSyncVersion(
+            taskId,
+            progressCalculator.statusAfterStepChange(task, steps)
+        )
     }
 
     private suspend fun normalizeStepPositions(taskId: Long) {
@@ -275,5 +315,9 @@ class StudyRepository(
 
     suspend fun deleteSubject(id: Long) = subjectDao.deleteById(id)
     suspend fun deleteTask(id: Long) = taskDao.deleteById(id)
-    suspend fun deletePlanEntry(id: Long) = planEntryDao.deleteById(id)
+    suspend fun deletePlanEntry(id: Long) = database.withTransaction {
+        val entry = planEntryDao.getById(id) ?: return@withTransaction
+        planEntryDao.deleteById(id)
+        taskDao.incrementSyncVersion(entry.taskId)
+    }
 }

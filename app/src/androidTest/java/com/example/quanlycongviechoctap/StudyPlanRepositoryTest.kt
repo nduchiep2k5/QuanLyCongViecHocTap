@@ -189,6 +189,53 @@ class StudyPlanRepositoryTest {
         )
     }
 
+    @Test fun syncIdsStayStableAndTaskAggregateVersionAdvancesForEditsStepsAndPlans() = runBlocking {
+        val subject = database.subjectDao().getById(1)!!
+        val subjectSyncId = subject.syncId
+        repository.saveSubject(subject.copy(subjectName = "Toán nâng cao"))
+        assertEquals(subjectSyncId, database.subjectDao().getById(1)!!.syncId)
+        assertEquals(1L, database.subjectDao().getById(1)!!.syncVersion)
+
+        val originalTask = database.taskDao().getById(1)!!
+        val taskSyncId = originalTask.syncId
+        repository.saveTask(originalTask.copy(title = "Bài tập mới"))
+        assertEquals(1L, database.taskDao().getById(1)!!.syncVersion)
+        assertEquals(taskSyncId, database.taskDao().getById(1)!!.syncId)
+
+        repository.saveStep(StepEntity(taskId = 1, title = "Đọc"))
+        repository.saveStep(StepEntity(taskId = 1, title = "Làm"))
+        assertEquals(3L, database.taskDao().getById(1)!!.syncVersion)
+        val firstStep = database.stepDao().getByTask(1).first()
+        val stepSyncId = firstStep.syncId
+        repository.saveStep(firstStep.copy(title = "Đọc tài liệu"))
+        assertEquals(stepSyncId, database.stepDao().getById(firstStep.id)!!.syncId)
+        assertEquals(4L, database.taskDao().getById(1)!!.syncVersion)
+
+        val proposal = ready(repository.proposeStudyPlan(1, 2, nowMillis, zone))
+        assertEquals(StudyPlanSaveResult.Saved(2), repository.saveStudyPlan(proposal, nowMillis))
+        assertEquals(5L, database.taskDao().getById(1)!!.syncVersion)
+        assertEquals(StudyPlanSaveResult.Saved(2), repository.saveStudyPlan(proposal, nowMillis))
+        assertEquals(5L, database.taskDao().getById(1)!!.syncVersion)
+
+        val planSyncIds = database.planEntryDao().getByTask(1)
+            .associate { requireNotNull(it.stepId) to it.syncId }
+        val rescheduled = proposal.copy(days = proposal.sourceSteps.mapIndexed { index, step ->
+            StudyPlanDay(today.plusDays(index + 1L), listOf(step))
+        })
+        assertEquals(StudyPlanSaveResult.Saved(2), repository.saveStudyPlan(rescheduled, nowMillis))
+        assertEquals(
+            planSyncIds,
+            database.planEntryDao().getByTask(1).associate { requireNotNull(it.stepId) to it.syncId }
+        )
+        assertEquals(6L, database.taskDao().getById(1)!!.syncVersion)
+        assertEquals(StudyPlanSaveResult.Saved(2), repository.saveStudyPlan(rescheduled, nowMillis))
+        assertEquals(6L, database.taskDao().getById(1)!!.syncVersion)
+
+        val planEntry = database.planEntryDao().getByTask(1).first()
+        repository.deletePlanEntry(planEntry.id)
+        assertEquals(7L, database.taskDao().getById(1)!!.syncVersion)
+    }
+
     @Test fun saveRejectsDuplicateDateSectionsThatExceedTheDailyLimit() = runBlocking {
         repository.saveStep(StepEntity(taskId = 1, title = "A"))
         repository.saveStep(StepEntity(taskId = 1, title = "B"))

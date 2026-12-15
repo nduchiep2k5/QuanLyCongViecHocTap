@@ -76,7 +76,9 @@ Nút **Quay lại** trở về màn hình trước. Tổng quan và Đề xuất
 - AI đề xuất ngày cho từng bước chưa xong. App/backend xác minh đủ mọi bước đúng một lần, ngày từ hôm nay đến hạn và không vượt giới hạn 1–5 bước/ngày. Đây là phân bổ **theo ngày**, không phải dự báo số giờ cần học.
 - Không tạo kế hoạch nếu đã đến/quá hạn, thiếu hạn, hết bước cần làm hoặc không đủ số ngày. Khi dữ liệu đã thay đổi sau xem trước, từ chối lưu đề xuất cũ.
 - Lưu kế hoạch mới thay kế hoạch trước của nhiệm vụ. Sửa tên bước và dấu hoàn thành phản ánh trong kế hoạch đã lưu. Xóa bước xóa mục kế hoạch liên quan. **Đổi hạn nộp xóa kế hoạch cũ**; người dùng cần tạo và lưu đề xuất lại.
-- Xóa nhiệm vụ hoặc môn học xóa dây chuyền bước/kế hoạch; không ảnh hưởng môn khác. Dữ liệu lưu trong `study_planner.db`, schema hiện tại phiên bản 3, có migration 1→2→3.
+- Xóa nhiệm vụ hoặc môn học xóa dây chuyền bước/kế hoạch; không ảnh hưởng môn khác. Hồ sơ khách tiếp tục dùng `study_planner.db`; schema hiện tại phiên bản 4, có migration 1→2→3→4. Mỗi tài khoản dùng một file database riêng có tên dẫn xuất an toàn từ UID. ID `Long` chỉ dùng trong file của hồ sơ; UUID ổn định dùng làm định danh đồng bộ. `syncVersion` của môn/nhiệm vụ khởi tạo ở 0 và tăng theo thay đổi có thể đồng bộ trong môn hoặc cụm nhiệm vụ.
+- P01 hiện giữ giao diện ở hồ sơ khách để không tự chuyển dữ liệu cũ sang tài khoản. Chỉ P02 mới nối UID Firebase với hồ sơ tài khoản. Thay hồ sơ sẽ làm mới các Flow, đưa điều hướng về Trang chủ và lập lại nhắc việc cho đúng hồ sơ; thông tin nhận dạng của hồ sơ không được ghi vào log.
+- Sao lưu Android chỉ mang theo database khách `study_planner.db`. File database từng tài khoản, lựa chọn hồ sơ, trạng thái nhắc cục bộ và dữ liệu WorkManager không được khôi phục sang thiết bị/hồ sơ khác. Sau khi cài lại, dữ liệu khách có thể được Android khôi phục; lịch nhắc được tạo lại từ Room khi app mở.
 
 ### AI và sử dụng khi offline
 
