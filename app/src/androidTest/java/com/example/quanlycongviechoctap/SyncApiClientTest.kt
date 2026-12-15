@@ -30,7 +30,21 @@ class SyncApiClientTest {
             ).pull()
             assertTrue(snapshot.subjects.isEmpty())
             assertTrue(snapshot.tasks.isEmpty())
+            assertEquals(1, snapshot.schemaVersion)
             assertEquals(listOf(false, true), calls)
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test fun incompleteSnapshotIsRejectedAndNotInterpretedAsAnEmptyAccount() = runBlocking {
+        val server = FakeHttpServer(listOf(200 to """{"schemaVersion":1,"subjects":[]}"""))
+        try {
+            val error = runCatching {
+                SyncApiClient(server.baseUrl, tokenProvider = { "test-token" }).pull()
+            }.exceptionOrNull()
+            assertTrue(error is SyncApiException.Permanent)
+            assertEquals("invalid_snapshot", (error as SyncApiException.Permanent).code)
         } finally {
             server.close()
         }

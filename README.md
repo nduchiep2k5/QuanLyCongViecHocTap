@@ -21,9 +21,16 @@ Mở **Quản lý học tập** trên máy ảo. APK: `app/build/outputs/apk/deb
 
 Trong Firebase Console, đăng ký ứng dụng Android với application ID `com.example.quanlycongviechoctap`, tải `google-services.json` rồi đặt tại `app/google-services.json`. Bật **Authentication → Sign-in method → Email/Password**. File này là cấu hình client Firebase; tuyệt đối không đặt service-account private key vào đây hoặc vào APK. Bản cũ vẫn mở ở chế độ khách. Tài liệu cấu hình và kiểm thử Emulator nằm ở [docs/firebase-auth.md](docs/firebase-auth.md).
 
-### API đồng bộ cá nhân (P03)
+### Đồng bộ và khôi phục tài khoản (P03–P05)
 
-Hợp đồng `/v1/sync/push` và `/v1/sync/pull`, giới hạn dữ liệu, quy tắc xung đột và cách chạy Firestore Emulator được ghi tại [docs/sync-api.md](docs/sync-api.md). P03 chỉ thêm API phía FastAPI; Android chưa tự đồng bộ cho đến bước P04. Backend dùng Firebase Admin SDK. Quy tắc Firestore trong `firestore.rules` chặn app client đọc/ghi trực tiếp; không deploy rules tự động.
+Hợp đồng `/v1/sync/push` và `/v1/sync/pull`, giới hạn snapshot, quy tắc xung đột và cách chạy Firestore Emulator được ghi tại [docs/sync-api.md](docs/sync-api.md). Android lưu thay đổi ngoại tuyến trong Room và outbox riêng theo UID. Khi đăng nhập trên hồ sơ mới, app tự tải snapshot; trong **Tài khoản → Khôi phục từ tài khoản** có thể yêu cầu đồng bộ lại. Snapshot phải đầy đủ và hợp lệ trước khi áp dụng trong giao dịch Room. App ghép các hàng bằng UUID, giữ ID Long nội bộ, hàng chờ và xung đột; không xóa trắng database để khôi phục. Backend dùng Firebase Admin SDK. Quy tắc Firestore trong `firestore.rules` chặn app client đọc/ghi trực tiếp; không deploy rules tự động.
+
+#### Đổi điện thoại
+
+1. Trên máy cũ, mở **Tài khoản → Đồng bộ ngay**. Chờ lần đồng bộ gần nhất cập nhật, số thay đổi chờ gửi bằng 0 và xử lý hết xung đột trước khi đổi máy.
+2. Cài app cùng Firebase project trên máy mới, đăng nhập đúng tài khoản. Lần tải đầu chạy tự động; Tài khoản hiển thị trạng thái, tiến độ, thời điểm đồng bộ gần nhất và hàng chờ. Nếu bị ngắt mạng, kết nối lại rồi chọn **Khôi phục từ tài khoản**.
+3. Có thể bấm khôi phục lại; việc lặp lại ghép theo UUID nên không tạo bản sao. Quyền thông báo, lịch WorkManager và dấu đã nhắc được tạo theo thiết bị mới; hãy kiểm tra quyền thông báo trên máy đó.
+4. Dữ liệu chỉ nằm trên máy cũ hoặc chưa đồng bộ lên máy chủ không thể được tải về máy mới. Khôi phục tài khoản tách biệt với việc nhập dữ liệu guest.
 
 ### Chạy backend AI
 

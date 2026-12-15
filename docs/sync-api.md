@@ -1,4 +1,4 @@
-# API đồng bộ cá nhân (P03)
+# API đồng bộ cá nhân (P03–P05)
 
 FastAPI là đường truy cập duy nhất tới dữ liệu cá nhân trên Firestore. Các route dưới đây lấy UID từ Firebase ID token đã xác minh bởi dependency P02; UID, `syncId` hay `baseVersion` trong body không thể đổi tài khoản đích. Không gọi trực tiếp Firestore từ Android. P03 chỉ cung cấp API; Android chưa tự đồng bộ cho đến P04.
 
@@ -24,7 +24,8 @@ Firebase Admin SDK tự kết nối emulator khi `FIRESTORE_EMULATOR_HOST` đư�
 - Nhiệm vụ lưu `subjectId`, tiêu đề, mô tả, `dueAtMillis` tùy chọn, ưu tiên 0–2, trạng thái `TODO`/`IN_PROGRESS`/`COMPLETED`, `reminderMinutes`, các bước có thứ tự và kế hoạch. Khi có bước, backend kiểm tra trạng thái được suy ra đúng từ tiến độ; khi không có bước, trạng thái hỗ trợ hoàn thành thủ công. `stepSyncId: null` được giữ cho mục kế hoạch lịch sử. `notifiedReminderKey`, quyền thông báo, token và thông tin thiết bị không được đồng bộ.
 - Backend kiểm tra tiêu đề không rỗng, độ dài, ưu tiên, nhắc 1 giờ/24 giờ, UUID không trùng, vị trí bước không trùng, tiến độ khớp trạng thái, quan hệ kế hoạch–bước và quan hệ nhiệm vụ–môn. Một plan entry chỉ được trỏ tới một bước của chính aggregate đó.
 - Push nhận 1–20 thao tác mỗi request. Một môn/tác vụ tối đa 750 KiB; pull trả snapshot đầy đủ tối đa 10 MiB. Server trả `413` khi vượt giới hạn, không cắt dữ liệu. Giới hạn 750 KiB thấp hơn trần 1 MiB của Firestore để còn chỗ cho metadata. [Giới hạn Firestore](https://firebase.google.com/docs/firestore/quotas).
-- Pull không phân trang: mỗi lần trả toàn bộ môn, task và tombstone trong một Firestore read transaction nhất quán. Client chỉ xóa dữ liệu theo tombstone, không suy ra xóa từ lỗi hay một trang bị thiếu.
+- Pull không phân trang: mỗi lần trả toàn bộ môn, task và tombstone trong một Firestore read transaction nhất quán. Client yêu cầu đúng `schemaVersion` và đủ cả hai mảng `subjects`/`tasks`; mảng rỗng là snapshot hợp lệ của tài khoản chưa có dữ liệu, còn thiếu trường, quan hệ sai hoặc payload bị cắt thì bị từ chối trước khi ghi Room. App xác minh UUID, số lượng và quan hệ môn–nhiệm vụ–bước–kế hoạch, rồi áp dụng toàn snapshot trong một giao dịch trên database của UID. Nếu tải lỗi hoặc bị ngắt trước khi nhận đủ phản hồi, không có phần snapshot nào được áp dụng. Client chỉ xóa dữ liệu theo tombstone, không suy ra xóa từ lỗi hay một trang bị thiếu.
+- Khôi phục không xóa trắng database. Các bản ghi được ghép theo UUID; ID Long và quan hệ Room được tạo/giữ cục bộ. Outbox chưa gửi, lỗi và xung đột được bảo toàn theo quy tắc P04. Nếu snapshot hợp lệ nhưng có 0 môn và 0 nhiệm vụ đang hoạt động, đó là tài khoản chưa có dữ liệu hiện hành trên máy chủ, không phải lỗi mạng. Thời điểm đồng bộ và hàng chờ hiển thị trong Tài khoản; nhắc việc được lên lịch lại trên thiết bị hiện tại, không nhập `notifiedReminderKey` hay lịch của máy cũ.
 
 ## Xác thực
 

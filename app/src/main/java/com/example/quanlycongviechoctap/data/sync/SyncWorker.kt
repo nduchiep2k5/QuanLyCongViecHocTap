@@ -95,6 +95,8 @@ internal class SyncWorker(context: Context, parameters: WorkerParameters) : Coro
             applier.apply(snapshot)
             if (!sessionActive(app, profile)) return finishInactive(stateDao)
             LegacyDataImporter.finalizeIfVerified(app, profile, database, snapshot)
+            if (!sessionActive(app, profile)) return finishInactive(stateDao)
+            app.refreshReminders()
             val conflictCount = outbox.conflictCount()
             val latest = stateDao.get() ?: syncState
             stateDao.save(

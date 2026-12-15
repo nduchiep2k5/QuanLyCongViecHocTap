@@ -16,6 +16,7 @@ import com.example.quanlycongviechoctap.data.sync.RemoteTask
 import com.example.quanlycongviechoctap.data.sync.SyncRoomApplier
 import com.example.quanlycongviechoctap.data.sync.SyncSnapshot
 import com.example.quanlycongviechoctap.data.sync.SyncConflictResolver
+import com.example.quanlycongviechoctap.data.sync.SyncApiException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -119,20 +120,25 @@ class OfflineSyncRepositoryTest {
         val stepA = UUID.randomUUID().toString()
         val stepB = UUID.randomUUID().toString()
         val planId = UUID.randomUUID().toString()
+        val historicalPlanId = UUID.randomUUID().toString()
+        val dueAtMillis = 1_797_354_000_000L
         val content = JSONObject()
             .put("subjectId", subjectId)
             .put("title", "Ôn tập")
             .put("description", "")
-            .put("dueAtMillis", JSONObject.NULL)
+            .put("dueAtMillis", dueAtMillis)
             .put("priority", 1)
             .put("status", TaskStatus.IN_PROGRESS)
-            .put("reminderMinutes", JSONObject.NULL)
+            .put("reminderMinutes", 60)
             .put("steps", JSONArray()
                 .put(JSONObject().put("syncId", stepA).put("title", "Đọc").put("position", 0).put("isCompleted", true))
                 .put(JSONObject().put("syncId", stepB).put("title", "Làm").put("position", 1).put("isCompleted", false)))
             .put("planEntries", JSONArray().put(
                 JSONObject().put("syncId", planId).put("stepSyncId", stepB)
                     .put("plannedStartMillis", 100L).put("plannedEndMillis", 200L).put("note", "")
+            ).put(
+                JSONObject().put("syncId", historicalPlanId).put("stepSyncId", JSONObject.NULL)
+                    .put("plannedStartMillis", 300L).put("plannedEndMillis", 400L).put("note", "Lịch cũ")
             ))
         val snapshot = SyncSnapshot(
             subjects = listOf(RemoteSubject(subjectId, 3, false,
@@ -143,17 +149,23 @@ class OfflineSyncRepositoryTest {
         applier.apply(snapshot)
         val subject = database.subjectDao().getBySyncId(subjectId)!!
         val task = database.taskDao().getBySyncId(taskId)!!
+        database.taskDao().save(task.copy(notifiedReminderKey = "local-device-reminder-key"))
         val originalStepIds = database.stepDao().getByTask(task.id).associate { it.syncId to it.id }
-        val originalPlanId = database.planEntryDao().getByTask(task.id).single().id
+        val originalPlanIds = database.planEntryDao().getByTask(task.id).associate { it.syncId to it.id }
         applier.apply(snapshot)
 
         assertEquals(1, database.subjectDao().getAll().size)
         assertEquals(1, database.taskDao().getAll().size)
         assertEquals(2, database.stepDao().getByTask(task.id).size)
-        assertEquals(1, database.planEntryDao().getByTask(task.id).size)
-        assertEquals(task.id, database.planEntryDao().getByTask(task.id).single().taskId)
+        assertEquals(2, database.planEntryDao().getByTask(task.id).size)
+        assertTrue(database.planEntryDao().getByTask(task.id).all { it.taskId == task.id })
         assertEquals(originalStepIds, database.stepDao().getByTask(task.id).associate { it.syncId to it.id })
-        assertEquals(originalPlanId, database.planEntryDao().getByTask(task.id).single().id)
+        assertEquals(originalPlanIds, database.planEntryDao().getByTask(task.id).associate { it.syncId to it.id })
+        val restoredTask = database.taskDao().getBySyncId(taskId)!!
+        assertEquals(dueAtMillis, restoredTask.dueAtMillis)
+        assertEquals(60, restoredTask.reminderMinutes)
+        assertEquals("local-device-reminder-key", restoredTask.notifiedReminderKey)
+        assertNull(database.planEntryDao().getByTask(task.id).single { it.syncId == historicalPlanId }.stepId)
         assertEquals(3L, database.subjectDao().getBySyncId(subjectId)!!.syncVersion)
         assertEquals(7L, database.taskDao().getBySyncId(taskId)!!.syncVersion)
         assertEquals(0, database.syncOperationDao().pendingCount())
@@ -162,6 +174,50 @@ class OfflineSyncRepositoryTest {
         assertNull(database.taskDao().getBySyncId(taskId))
         assertTrue(database.stepDao().getByTask(task.id).isEmpty())
         assertTrue(database.planEntryDao().getByTask(task.id).isEmpty())
+    }
+
+    @Test fun invalidRestoreSnapshotDoesNotPartiallyUpdateLocalRows() = runBlocking {
+        val localSubjectId = UUID.randomUUID().toString()
+        val missingSubjectId = UUID.randomUUID().toString()
+        val taskId = UUID.randomUUID().toString()
+        database.subjectDao().save(SubjectEntity(subjectName = "Bản cục bộ", syncId = localSubjectId))
+        val updatedSubject = RemoteSubject(
+            localSubjectId,
+            version = 2,
+            deleted = false,
+            content = JSONObject().put("subjectName", "Bản máy chủ").put("colorHex", "#5146E5")
+        )
+        val invalidTaskContent = JSONObject()
+            .put("subjectId", missingSubjectId)
+            .put("title", "Nhiệm vụ thiếu môn")
+            .put("description", "")
+            .put("dueAtMillis", JSONObject.NULL)
+            .put("priority", 0)
+            .put("status", "TODO")
+            .put("reminderMinutes", JSONObject.NULL)
+            .put("steps", JSONArray())
+            .put("planEntries", JSONArray())
+
+        val error = runCatching {
+            SyncRoomApplier(database).apply(
+                SyncSnapshot(
+                    subjects = listOf(updatedSubject),
+                    tasks = listOf(RemoteTask(taskId, missingSubjectId, 1, false, invalidTaskContent))
+                )
+            )
+        }.exceptionOrNull()
+
+        assertTrue(error is SyncApiException.Permanent)
+        assertEquals("invalid_snapshot", (error as SyncApiException.Permanent).code)
+        assertEquals("Bản cục bộ", database.subjectDao().getBySyncId(localSubjectId)!!.subjectName)
+        assertNull(database.taskDao().getBySyncId(taskId))
+        assertEquals(0, database.syncOperationDao().pendingCount())
+    }
+
+    @Test fun aCompleteEmptySnapshotIsAValidEmptyAccount() = runBlocking {
+        SyncRoomApplier(database).apply(SyncSnapshot(emptyList(), emptyList()))
+        assertTrue(database.subjectDao().getAll().isEmpty())
+        assertTrue(database.taskDao().getAll().isEmpty())
     }
 
     @Test fun conflictsKeepBothVersionsUntilAChoiceAndSaveCopyUsesNewUuid() = runBlocking {

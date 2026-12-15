@@ -4,6 +4,7 @@ import com.example.quanlycongviechoctap.BuildConfig
 import com.example.quanlycongviechoctap.auth.awaitResult
 import com.example.quanlycongviechoctap.data.local.entity.SyncOperationEntity
 import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -21,7 +22,7 @@ internal data class RemoteSubject(
 
 internal data class RemoteTask(
     val syncId: String,
-    val subjectSyncId: String,
+    val subjectSyncId: String?,
     val version: Long,
     val deleted: Boolean,
     val content: JSONObject?
@@ -29,7 +30,8 @@ internal data class RemoteTask(
 
 internal data class SyncSnapshot(
     val subjects: List<RemoteSubject>,
-    val tasks: List<RemoteTask>
+    val tasks: List<RemoteTask>,
+    val schemaVersion: Int = 1
 )
 
 internal sealed interface PushResult {
@@ -87,25 +89,36 @@ internal class SyncApiClient(
     suspend fun pull(): SyncSnapshot = withContext(Dispatchers.IO) {
         val response = request("GET", "/v1/sync/pull", null)
         val json = parseJson(response.body)
-        SyncSnapshot(
-            subjects = json.optJSONArray("subjects").toObjectList().map { item ->
-                RemoteSubject(
-                    syncId = item.getString("syncId"),
-                    version = item.getLong("version"),
-                    deleted = item.optBoolean("deleted"),
-                    content = item.optJSONObject("content")
-                )
-            },
-            tasks = json.optJSONArray("tasks").toObjectList().map { item ->
-                RemoteTask(
-                    syncId = item.getString("syncId"),
-                    subjectSyncId = item.optString("subjectId"),
-                    version = item.getLong("version"),
-                    deleted = item.optBoolean("deleted"),
-                    content = item.optJSONObject("content")
-                )
-            }
-        )
+        try {
+            val snapshot = SyncSnapshot(
+                subjects = json.requiredArray("subjects").toObjectList().map { item ->
+                    RemoteSubject(
+                        syncId = item.requiredString("syncId"),
+                        version = item.requiredLong("version"),
+                        deleted = item.requiredBoolean("deleted"),
+                        content = item.requiredNullableObject("content")
+                    )
+                },
+                tasks = json.requiredArray("tasks").toObjectList().map { item ->
+                    RemoteTask(
+                        syncId = item.requiredString("syncId"),
+                        subjectSyncId = item.requiredNullableString("subjectId"),
+                        version = item.requiredLong("version"),
+                        deleted = item.requiredBoolean("deleted"),
+                        content = item.requiredNullableObject("content")
+                    )
+                },
+                schemaVersion = json.requiredLong("schemaVersion").toIntExact()
+            )
+            SyncSnapshotValidator.validate(snapshot)
+            snapshot
+        } catch (error: SyncApiException.Permanent) {
+            throw error
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            throw invalidSnapshot()
+        }
     }
 
     private suspend fun request(method: String, path: String, body: String?): HttpResult {
@@ -165,12 +178,44 @@ internal class SyncApiClient(
     private fun parseJson(text: String): JSONObject = runCatching { JSONObject(text) }
         .getOrElse { throw SyncApiException.Permanent(200, "invalid_json") }
 
-    private fun JSONArray?.toObjectList(): List<JSONObject> {
-        if (this == null) return emptyList()
-        return (0 until length()).map { index ->
-            optJSONObject(index) ?: throw SyncApiException.Permanent(200, "invalid_snapshot")
-        }
+    private fun JSONObject.requiredArray(key: String): JSONArray =
+        optJSONArray(key) ?: throw invalidSnapshot()
+
+    private fun JSONArray.toObjectList(): List<JSONObject> = (0 until length()).map { index ->
+        optJSONObject(index) ?: throw invalidSnapshot()
     }
+
+    private fun JSONObject.requiredString(key: String): String =
+        opt(key) as? String ?: throw invalidSnapshot()
+
+    private fun JSONObject.requiredLong(key: String): Long {
+        val number = opt(key) as? Number ?: throw invalidSnapshot()
+        val value = number.toLong()
+        if (!number.toDouble().isFinite() || number.toDouble() != value.toDouble()) throw invalidSnapshot()
+        return value
+    }
+
+    private fun Long.toIntExact(): Int {
+        if (this !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) throw invalidSnapshot()
+        return toInt()
+    }
+
+    private fun JSONObject.requiredBoolean(key: String): Boolean =
+        opt(key) as? Boolean ?: throw invalidSnapshot()
+
+    private fun JSONObject.requiredNullableString(key: String): String? {
+        if (!has(key)) throw invalidSnapshot()
+        if (isNull(key)) return null
+        return requiredString(key)
+    }
+
+    private fun JSONObject.requiredNullableObject(key: String): JSONObject? {
+        if (!has(key)) throw invalidSnapshot()
+        if (isNull(key)) return null
+        return optJSONObject(key) ?: throw invalidSnapshot()
+    }
+
+    private fun invalidSnapshot() = SyncApiException.Permanent(200, "invalid_snapshot")
 
     private fun JSONObject.longOrNull(key: String): Long? =
         if (has(key) && !isNull(key)) optLong(key) else null

@@ -45,6 +45,7 @@ class AccountFragment : Fragment() {
     private var failedCount = 0
     private var conflictRows: List<SyncOperationEntity> = emptyList()
     private var importState: LegacyImportStateEntity? = null
+    private var accountOverview = StudyOverview()
     private var guestOverview = StudyOverview()
     private var dismissImportPrompt = false
 
@@ -78,6 +79,9 @@ class AccountFragment : Fragment() {
         }
         view.findViewById<MaterialButton>(R.id.account_sync_now).setOnClickListener {
             app.syncNow(retryFailed = true)
+        }
+        view.findViewById<MaterialButton>(R.id.account_restore_from_account).setOnClickListener {
+            if (syncState?.isSyncing != true) confirmRestoreFromAccount()
         }
         view.findViewById<MaterialButton>(R.id.account_import_now).setOnClickListener { startGuestImport() }
         view.findViewById<MaterialButton>(R.id.account_import_later).setOnClickListener {
@@ -283,6 +287,7 @@ class AccountFragment : Fragment() {
         failedCount = 0
         conflictRows = emptyList()
         importState = null
+        accountOverview = StudyOverview()
         guestOverview = StudyOverview()
         dismissImportPrompt = false
         renderSync()
@@ -315,6 +320,12 @@ class AccountFragment : Fragment() {
                 }
             }
             launch {
+                app.repositoryFor(profile).observeOverview().collect {
+                    accountOverview = it
+                    renderSync()
+                }
+            }
+            launch {
                 database.legacyImportStateDao().observe().collect {
                     importState = it
                     renderImport()
@@ -342,17 +353,26 @@ class AccountFragment : Fragment() {
         val status = view?.findViewById<TextView>(R.id.account_sync_status) ?: return
         val state = syncState
         val conflictCount = conflictRows.size
+        val isSyncing = state?.isSyncing == true
+        val accountHasNoData = accountOverview.subjectCount == 0 &&
+            accountOverview.taskCount == 0 && accountOverview.stepCount == 0 &&
+            accountOverview.planEntryCount == 0 && pendingCount == 0 &&
+            failedCount == 0 && conflictCount == 0
         status.text = when {
-            state?.isSyncing == true -> getString(R.string.account_sync_running)
-            state?.initialPullCompleted != true -> getString(R.string.account_sync_first_pull)
+            state == null -> getString(R.string.account_sync_database_initializing)
+            isSyncing && !state.initialPullCompleted -> getString(R.string.account_sync_first_pull)
+            isSyncing -> getString(R.string.account_sync_running)
             state.lastError == "AUTH_REQUIRED" -> getString(R.string.account_sync_auth_error)
             state.lastError == "ACCESS_DENIED" -> getString(R.string.account_sync_forbidden)
             state.lastError == "NETWORK_RETRY" -> getString(R.string.account_sync_network_error)
-            conflictCount > 0 -> getString(R.string.account_sync_conflict, conflictCount)
             state.lastError?.startsWith("HTTP_") == true -> getString(
                 R.string.account_sync_error, state.lastError.orEmpty().removePrefix("HTTP_")
             )
             state.lastError == "SYNC_ERROR" -> getString(R.string.account_sync_generic_error)
+            conflictCount > 0 -> getString(R.string.account_sync_conflict, conflictCount)
+            !state.initialPullCompleted -> getString(R.string.account_sync_first_pull)
+            state.lastSuccessMillis == null -> getString(R.string.account_sync_restore_ready)
+            accountHasNoData -> getString(R.string.account_sync_empty)
             else -> getString(R.string.account_sync_idle)
         }
         view?.findViewById<TextView>(R.id.account_sync_counts)?.text =
@@ -364,7 +384,23 @@ class AccountFragment : Fragment() {
                 android.text.format.DateFormat.getMediumDateFormat(requireContext()).format(lastSuccess) +
                     " " + android.text.format.DateFormat.getTimeFormat(requireContext()).format(lastSuccess)
             )
+        view?.findViewById<View>(R.id.account_sync_progress)?.visibility =
+            if (isSyncing) View.VISIBLE else View.GONE
+        view?.findViewById<MaterialButton>(R.id.account_restore_from_account)?.isEnabled = !isSyncing
+        view?.findViewById<MaterialButton>(R.id.account_sync_now)?.isEnabled = !isSyncing
         renderConflicts()
+    }
+
+    private fun confirmRestoreFromAccount() {
+        if (!isAdded || syncState?.isSyncing == true) return
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.account_restore_title)
+            .setMessage(R.string.account_restore_message)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.account_restore_action) { _, _ ->
+                app.syncNow(retryFailed = true)
+            }
+            .show()
     }
 
     private fun renderConflicts() {

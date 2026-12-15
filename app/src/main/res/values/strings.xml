@@ -226,7 +226,14 @@ Nhắc: %4$s</string>
     <string name="account_error_configuration">Không thể kết nối Firebase Authentication. Kiểm tra app/google-services.json và cấu hình Firebase.</string>
     <string name="account_sync_title">Đồng bộ tài khoản</string>
     <string name="account_sync_now">Đồng bộ ngay</string>
+    <string name="account_restore_action">Khôi phục từ tài khoản</string>
+    <string name="account_restore_title">Khôi phục dữ liệu tài khoản?</string>
+    <string name="account_restore_message">Ứng dụng sẽ đồng bộ lại với tài khoản. Thay đổi đang chờ trên thiết bị được giữ theo quy tắc đồng bộ hiện có; xung đột vẫn cần bạn xử lý. Dữ liệu chỉ có trên máy cũ và chưa đồng bộ lên máy chủ không thể khôi phục.</string>
+    <string name="account_restore_hint">Trước khi đổi máy, trên máy cũ hãy bấm Đồng bộ ngay, chờ số thay đổi chờ gửi về 0 và xử lý hết xung đột.</string>
+    <string name="account_sync_database_initializing">Đang khởi tạo hồ sơ đồng bộ trên thiết bị…</string>
     <string name="account_sync_first_pull">Đang tải dữ liệu tài khoản lần đầu…</string>
+    <string name="account_sync_restore_ready">Snapshot đã tải nhưng lượt đồng bộ chưa hoàn tất. Hãy thử lại.</string>
+    <string name="account_sync_empty">Tài khoản hiện chưa có dữ liệu đã đồng bộ để khôi phục.</string>
     <string name="account_sync_running">Đang đồng bộ…</string>
     <string name="account_sync_idle">Dữ liệu đã được kiểm tra với máy chủ.</string>
     <string name="account_sync_auth_error">Phiên đăng nhập hết hạn. Đăng nhập lại để tiếp tục.</string>
