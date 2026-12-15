@@ -5,7 +5,7 @@
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- Only the local guest database can move through Android cloud backup. -->
+        <!-- Guest data and transfer claims can move; account databases and outboxes stay local. -->
         <include domain="database" path="study_planner.db" />
         <!-- TODO: Use <include> and <exclude> to control what is backed up.
         <include .../>
@@ -13,7 +13,7 @@
         -->
     </cloud-backup>
     <device-transfer>
-        <!-- Account databases, selected profile, notification state and WorkManager stay local. -->
+        <!-- Account databases, profile selection, notification state and WorkManager stay local. -->
         <include domain="database" path="study_planner.db" />
     </device-transfer>
     <!--

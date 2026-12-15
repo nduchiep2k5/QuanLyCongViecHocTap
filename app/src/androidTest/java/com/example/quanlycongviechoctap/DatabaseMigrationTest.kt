@@ -37,7 +37,8 @@ class DatabaseMigrationTest {
             .addMigrations(
                 StudyDatabase.MIGRATION_1_2,
                 StudyDatabase.MIGRATION_2_3,
-                StudyDatabase.MIGRATION_3_4
+                StudyDatabase.MIGRATION_3_4,
+                StudyDatabase.MIGRATION_4_5
             ).build()
         try {
             val task = db.taskDao().getById(1)!!
@@ -75,7 +76,11 @@ class DatabaseMigrationTest {
             old.version = 2
         }
         val db = Room.databaseBuilder(context, StudyDatabase::class.java, name)
-            .addMigrations(StudyDatabase.MIGRATION_2_3, StudyDatabase.MIGRATION_3_4).build()
+            .addMigrations(
+                StudyDatabase.MIGRATION_2_3,
+                StudyDatabase.MIGRATION_3_4,
+                StudyDatabase.MIGRATION_4_5
+            ).build()
         try {
             val task = db.taskDao().getById(1)!!
             assertEquals("Bài tập", task.title)
@@ -118,7 +123,8 @@ class DatabaseMigrationTest {
             .addMigrations(
                 StudyDatabase.MIGRATION_1_2,
                 StudyDatabase.MIGRATION_2_3,
-                StudyDatabase.MIGRATION_3_4
+                StudyDatabase.MIGRATION_3_4,
+                StudyDatabase.MIGRATION_4_5
             ).build()
 
         var db = openCurrent()
@@ -166,5 +172,39 @@ class DatabaseMigrationTest {
             db.close()
             context.deleteDatabase(name)
         }
+    }
+
+    @Test fun version4UpgradeCreatesOutboxWithoutChangingExistingData() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "migration-v4-${UUID.randomUUID()}.db"
+        val file = context.getDatabasePath(name)
+        file.parentFile!!.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+            old.execSQL("CREATE TABLE `subjects` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `subjectName` TEXT NOT NULL, `colorHex` TEXT NOT NULL, `syncId` TEXT NOT NULL DEFAULT '', `syncVersion` INTEGER NOT NULL DEFAULT 0)")
+            old.execSQL("CREATE UNIQUE INDEX `index_subjects_syncId` ON `subjects` (`syncId`)")
+            old.execSQL("CREATE TABLE `tasks` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `subjectId` INTEGER NOT NULL, `title` TEXT NOT NULL, `description` TEXT NOT NULL, `dueAtMillis` INTEGER, `priority` INTEGER NOT NULL, `status` TEXT NOT NULL, `reminderMinutes` INTEGER, `notifiedReminderKey` TEXT, `syncId` TEXT NOT NULL DEFAULT '', `syncVersion` INTEGER NOT NULL DEFAULT 0, FOREIGN KEY(`subjectId`) REFERENCES `subjects`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+            old.execSQL("CREATE INDEX `index_tasks_subjectId` ON `tasks` (`subjectId`)")
+            old.execSQL("CREATE UNIQUE INDEX `index_tasks_syncId` ON `tasks` (`syncId`)")
+            old.execSQL("CREATE TABLE `steps` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `taskId` INTEGER NOT NULL, `title` TEXT NOT NULL, `position` INTEGER NOT NULL, `isCompleted` INTEGER NOT NULL, `syncId` TEXT NOT NULL DEFAULT '', FOREIGN KEY(`taskId`) REFERENCES `tasks`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+            old.execSQL("CREATE INDEX `index_steps_taskId` ON `steps` (`taskId`)")
+            old.execSQL("CREATE UNIQUE INDEX `index_steps_syncId` ON `steps` (`syncId`)")
+            old.execSQL("CREATE TABLE `plan_entries` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `taskId` INTEGER NOT NULL, `plannedStartMillis` INTEGER NOT NULL, `plannedEndMillis` INTEGER NOT NULL, `note` TEXT NOT NULL, `stepId` INTEGER, `syncId` TEXT NOT NULL DEFAULT '', FOREIGN KEY(`taskId`) REFERENCES `tasks`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(`stepId`) REFERENCES `steps`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+            old.execSQL("CREATE INDEX `index_plan_entries_taskId` ON `plan_entries` (`taskId`)")
+            old.execSQL("CREATE UNIQUE INDEX `index_plan_entries_stepId` ON `plan_entries` (`stepId`)")
+            old.execSQL("CREATE UNIQUE INDEX `index_plan_entries_syncId` ON `plan_entries` (`syncId`)")
+            old.execSQL("INSERT INTO subjects VALUES (1, 'Môn cũ', '#5146E5', '11111111-1111-4111-8111-111111111111', 0)")
+            old.execSQL("INSERT INTO tasks VALUES (2, 1, 'Nhiệm vụ cũ', '', NULL, 0, 'TODO', NULL, NULL, '22222222-2222-4222-8222-222222222222', 0)")
+            old.version = 4
+        }
+        val db = Room.databaseBuilder(context, StudyDatabase::class.java, name)
+            .addMigrations(StudyDatabase.MIGRATION_4_5).build()
+        try {
+            assertEquals("Môn cũ", db.subjectDao().getById(1)!!.subjectName)
+            assertEquals("Nhiệm vụ cũ", db.taskDao().getById(2)!!.title)
+            assertEquals(0, db.syncOperationDao().pendingCount())
+            assertNull(db.syncStateDao().get())
+            db.syncStateDao().ensure()
+            assertFalse(db.syncStateDao().get()!!.initialPullCompleted)
+        } finally { db.close(); context.deleteDatabase(name) }
     }
 }

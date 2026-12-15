@@ -19,6 +19,9 @@ interface PlanEntryDao {
     @Query("SELECT * FROM plan_entries WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): PlanEntryEntity?
 
+    @Query("SELECT * FROM plan_entries WHERE syncId = :syncId LIMIT 1")
+    suspend fun getBySyncId(syncId: String): PlanEntryEntity?
+
     @Query("""
         SELECT plan_entries.id AS id,
                plan_entries.taskId AS taskId,

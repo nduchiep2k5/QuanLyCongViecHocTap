@@ -6,8 +6,10 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -16,16 +18,35 @@ import com.example.quanlycongviechoctap.R
 import com.example.quanlycongviechoctap.StudyApplication
 import com.example.quanlycongviechoctap.auth.AccountSessionState
 import com.example.quanlycongviechoctap.auth.awaitResult
+import com.example.quanlycongviechoctap.data.StudyOverview
+import com.example.quanlycongviechoctap.data.local.StudyDatabase
+import com.example.quanlycongviechoctap.data.local.StudyProfile
+import com.example.quanlycongviechoctap.data.local.entity.LegacyImportStateEntity
+import com.example.quanlycongviechoctap.data.local.entity.SyncOperationEntity
+import com.example.quanlycongviechoctap.data.local.entity.SyncStateEntity
+import com.example.quanlycongviechoctap.data.sync.LegacyDataImporter
+import com.example.quanlycongviechoctap.data.sync.SyncConflictResolver
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputLayout
 import com.google.firebase.auth.FirebaseAuthException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 class AccountFragment : Fragment() {
     private var isCreatingAccount = false
     private var isBusy = false
     private var lastUid: String? = null
+    private var observerUid: String? = null
+    private var observerJob: Job? = null
+    private var syncState: SyncStateEntity? = null
+    private var pendingCount = 0
+    private var failedCount = 0
+    private var conflictRows: List<SyncOperationEntity> = emptyList()
+    private var importState: LegacyImportStateEntity? = null
+    private var guestOverview = StudyOverview()
+    private var dismissImportPrompt = false
 
     private val app: StudyApplication
         get() = requireActivity().application as StudyApplication
@@ -46,17 +67,30 @@ class AccountFragment : Fragment() {
             showError(null)
             renderMode()
         }
-        view.findViewById<MaterialButton>(R.id.account_primary).setOnClickListener {
-            submitCredentials()
-        }
-        view.findViewById<MaterialButton>(R.id.account_reset).setOnClickListener {
-            sendPasswordReset()
-        }
+        view.findViewById<MaterialButton>(R.id.account_primary).setOnClickListener { submitCredentials() }
+        view.findViewById<MaterialButton>(R.id.account_reset).setOnClickListener { sendPasswordReset() }
         view.findViewById<MaterialButton>(R.id.account_logout).setOnClickListener {
             if (!isBusy) {
                 clearPasswords()
                 app.firebaseAuth.signOut()
                 Toast.makeText(requireContext(), R.string.account_signed_out, Toast.LENGTH_LONG).show()
+            }
+        }
+        view.findViewById<MaterialButton>(R.id.account_sync_now).setOnClickListener {
+            app.syncNow(retryFailed = true)
+        }
+        view.findViewById<MaterialButton>(R.id.account_import_now).setOnClickListener { startGuestImport() }
+        view.findViewById<MaterialButton>(R.id.account_import_later).setOnClickListener {
+            val uid = (app.accountSessionState.value as? AccountSessionState.Ready)?.uid
+                ?: return@setOnClickListener
+            dismissImportPrompt = true
+            viewLifecycleOwner.lifecycleScope.launch {
+                runCatching {
+                    LegacyDataImporter.defer(
+                        StudyDatabase.getDatabase(requireContext(), StudyProfile.forUid(uid))
+                    )
+                }
+                renderImport()
             }
         }
         lastUid = (app.accountSessionState.value as? AccountSessionState.Ready)?.uid
@@ -70,12 +104,23 @@ class AccountFragment : Fragment() {
                     if (uid != lastUid) clearPasswords()
                     lastUid = uid
                     renderSession(state)
+                    if (state is AccountSessionState.Ready && state.uid != null) {
+                        startSyncObservers(state.uid)
+                    } else {
+                        observerJob?.cancel()
+                        observerJob = null
+                        observerUid = null
+                        view.findViewById<View>(R.id.account_sync_panel)?.visibility = View.GONE
+                        view.findViewById<View>(R.id.account_import_panel)?.visibility = View.GONE
+                    }
                 }
             }
         }
     }
 
     override fun onDestroyView() {
+        observerJob?.cancel()
+        observerJob = null
         clearPasswords()
         super.onDestroyView()
     }
@@ -97,7 +142,6 @@ class AccountFragment : Fragment() {
             showError(getString(R.string.account_password_mismatch))
             return
         }
-
         runAccountOperation {
             if (isCreatingAccount) {
                 app.firebaseAuth.createUserWithEmailAndPassword(email, password).awaitResult()
@@ -144,10 +188,8 @@ class AccountFragment : Fragment() {
     private fun renderMode() {
         val signedIn = (app.accountSessionState.value as? AccountSessionState.Ready)?.isSignedIn == true
         val enabled = !signedIn
-        view?.findViewById<View>(R.id.account_email_container)?.visibility =
-            if (enabled) View.VISIBLE else View.GONE
-        view?.findViewById<View>(R.id.account_password_container)?.visibility =
-            if (enabled) View.VISIBLE else View.GONE
+        view?.findViewById<View>(R.id.account_email_container)?.visibility = if (enabled) View.VISIBLE else View.GONE
+        view?.findViewById<View>(R.id.account_password_container)?.visibility = if (enabled) View.VISIBLE else View.GONE
         view?.findViewById<TextInputLayout>(R.id.account_confirm_container)?.visibility =
             if (enabled && isCreatingAccount) View.VISIBLE else View.GONE
         view?.findViewById<MaterialButton>(R.id.account_primary)?.apply {
@@ -184,8 +226,13 @@ class AccountFragment : Fragment() {
                     )
                     view?.findViewById<EditText>(R.id.account_email)?.setText(state.email.orEmpty())
                     showError(null)
+                    view?.findViewById<View>(R.id.account_sync_panel)?.visibility = View.VISIBLE
+                    renderSync()
+                    renderImport()
                 } else {
                     status.setText(R.string.account_guest_status)
+                    view?.findViewById<View>(R.id.account_sync_panel)?.visibility = View.GONE
+                    view?.findViewById<View>(R.id.account_import_panel)?.visibility = View.GONE
                 }
             }
         }
@@ -193,8 +240,7 @@ class AccountFragment : Fragment() {
 
     private fun setBusy(busy: Boolean) {
         isBusy = busy
-        view?.findViewById<View>(R.id.account_progress)?.visibility =
-            if (busy) View.VISIBLE else View.GONE
+        view?.findViewById<View>(R.id.account_progress)?.visibility = if (busy) View.VISIBLE else View.GONE
         listOf(R.id.account_primary, R.id.account_mode_toggle, R.id.account_reset, R.id.account_logout)
             .forEach { view?.findViewById<View>(it)?.isEnabled = !busy }
     }
@@ -227,4 +273,244 @@ class AccountFragment : Fragment() {
         }
         return getString(resource)
     }
+
+    private fun startSyncObservers(uid: String) {
+        if (observerUid == uid) return
+        observerJob?.cancel()
+        observerUid = uid
+        syncState = null
+        pendingCount = 0
+        failedCount = 0
+        conflictRows = emptyList()
+        importState = null
+        guestOverview = StudyOverview()
+        dismissImportPrompt = false
+        renderSync()
+        val profile = StudyProfile.forUid(uid)
+        val database = StudyDatabase.getDatabase(requireContext(), profile)
+        observerJob = viewLifecycleOwner.lifecycleScope.launch {
+            launch {
+                database.syncStateDao().observe().collect {
+                    syncState = it
+                    renderSync()
+                    renderImport()
+                }
+            }
+            launch {
+                database.syncOperationDao().observePendingCount().collect {
+                    pendingCount = it
+                    renderSync()
+                }
+            }
+            launch {
+                database.syncOperationDao().observeFailedCount().collect {
+                    failedCount = it
+                    renderSync()
+                }
+            }
+            launch {
+                database.syncOperationDao().observeConflicts().collect {
+                    conflictRows = it
+                    renderSync()
+                }
+            }
+            launch {
+                database.legacyImportStateDao().observe().collect {
+                    importState = it
+                    renderImport()
+                }
+            }
+            launch {
+                app.repositoryFor(StudyProfile.GUEST).observeOverview().collect {
+                    guestOverview = LegacyDataImporter.eligibleOverview(
+                        StudyDatabase.getDatabase(requireContext(), StudyProfile.GUEST), profile
+                    )
+                    renderImport()
+                }
+            }
+            launch {
+                val guestDatabase = StudyDatabase.getDatabase(requireContext(), StudyProfile.GUEST)
+                guestDatabase.legacyTransferClaimDao().observeAll().collect {
+                    guestOverview = LegacyDataImporter.eligibleOverview(guestDatabase, profile)
+                    renderImport()
+                }
+            }
+        }
+    }
+
+    private fun renderSync() {
+        val status = view?.findViewById<TextView>(R.id.account_sync_status) ?: return
+        val state = syncState
+        val conflictCount = conflictRows.size
+        status.text = when {
+            state?.isSyncing == true -> getString(R.string.account_sync_running)
+            state?.initialPullCompleted != true -> getString(R.string.account_sync_first_pull)
+            state.lastError == "AUTH_REQUIRED" -> getString(R.string.account_sync_auth_error)
+            state.lastError == "ACCESS_DENIED" -> getString(R.string.account_sync_forbidden)
+            state.lastError == "NETWORK_RETRY" -> getString(R.string.account_sync_network_error)
+            conflictCount > 0 -> getString(R.string.account_sync_conflict, conflictCount)
+            state.lastError?.startsWith("HTTP_") == true -> getString(
+                R.string.account_sync_error, state.lastError.orEmpty().removePrefix("HTTP_")
+            )
+            state.lastError == "SYNC_ERROR" -> getString(R.string.account_sync_generic_error)
+            else -> getString(R.string.account_sync_idle)
+        }
+        view?.findViewById<TextView>(R.id.account_sync_counts)?.text =
+            getString(R.string.account_sync_pending, pendingCount, failedCount, conflictCount)
+        val lastSuccess = state?.lastSuccessMillis
+        view?.findViewById<TextView>(R.id.account_sync_last_success)?.text =
+            if (lastSuccess == null) getString(R.string.account_sync_not_yet) else getString(
+                R.string.account_sync_last_success,
+                android.text.format.DateFormat.getMediumDateFormat(requireContext()).format(lastSuccess) +
+                    " " + android.text.format.DateFormat.getTimeFormat(requireContext()).format(lastSuccess)
+            )
+        renderConflicts()
+    }
+
+    private fun renderConflicts() {
+        val list = view?.findViewById<LinearLayout>(R.id.account_conflict_list) ?: return
+        list.removeAllViews()
+        conflictRows.forEach { operation ->
+            val card = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(12), 0, dp(4))
+            }
+            val label = getString(
+                if (operation.entityType == SyncOperationEntity.SUBJECT) R.string.account_sync_subject
+                else R.string.account_sync_task
+            )
+            card.addView(TextView(requireContext()).apply {
+                text = getString(
+                    R.string.account_sync_conflict_item,
+                    label,
+                    operation.lastError.orEmpty().ifBlank { "sync_conflict" }
+                )
+                setTextColor(resources.getColor(R.color.ink, null))
+                textSize = 14f
+            })
+            card.addView(actionButton(R.string.account_sync_use_server) {
+                resolveConflict {
+                    SyncConflictResolver.useServer(databaseForCurrentProfile(), operation)
+                }
+            })
+            val remoteDeleted = operation.serverSnapshotJson?.let {
+                runCatching { JSONObject(it).optBoolean("deleted") }.getOrDefault(false)
+            } ?: true
+            if (remoteDeleted && !operation.operationType.endsWith(".delete")) {
+                card.addView(actionButton(R.string.account_sync_save_copy) {
+                    AlertDialog.Builder(requireContext())
+                        .setTitle(R.string.account_sync_copy_confirm_title)
+                        .setMessage(R.string.account_sync_copy_confirm_message)
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(R.string.account_sync_copy_confirm_action) { _, _ ->
+                            resolveConflict {
+                                SyncConflictResolver.saveAsCopy(databaseForCurrentProfile(), operation)
+                            }
+                        }
+                        .show()
+                })
+            } else {
+                card.addView(actionButton(R.string.account_sync_keep_local) {
+                    resolveConflict {
+                        SyncConflictResolver.keepLocal(databaseForCurrentProfile(), operation)
+                    }
+                })
+            }
+            list.addView(card)
+        }
+    }
+
+    private fun actionButton(textId: Int, action: () -> Unit) = MaterialButton(requireContext()).apply {
+        setText(textId)
+        isAllCaps = false
+        setOnClickListener { action() }
+    }
+
+    private fun resolveConflict(action: suspend () -> Unit) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                action()
+                app.syncNow()
+                Toast.makeText(requireContext(), R.string.account_sync_resolved, Toast.LENGTH_LONG).show()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                showError(getString(R.string.account_sync_resolution_error))
+            }
+        }
+    }
+
+    private fun databaseForCurrentProfile(): StudyDatabase {
+        val uid = (app.accountSessionState.value as? AccountSessionState.Ready)?.uid
+            ?: throw IllegalStateException("No account is signed in")
+        return StudyDatabase.getDatabase(requireContext(), StudyProfile.forUid(uid))
+    }
+
+    private fun startGuestImport() {
+        val uid = (app.accountSessionState.value as? AccountSessionState.Ready)?.uid ?: return
+        val profile = StudyProfile.forUid(uid)
+        val database = StudyDatabase.getDatabase(requireContext(), profile)
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val result = LegacyDataImporter.start(app, profile, database)
+                app.syncNow()
+                Toast.makeText(
+                    requireContext(),
+                    getString(R.string.account_import_started, result.expectedCount),
+                    Toast.LENGTH_LONG
+                ).show()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                showError(getString(R.string.account_import_error))
+            }
+        }
+    }
+
+    private fun renderImport() {
+        val panel = view?.findViewById<View>(R.id.account_import_panel) ?: return
+        val overview = guestOverview
+        if (dismissImportPrompt) {
+            panel.visibility = View.GONE
+            return
+        }
+        panel.visibility = View.VISIBLE
+        if (importState?.status == LegacyImportStateEntity.COMPLETE) {
+            view?.findViewById<TextView>(R.id.account_import_status)?.setText(R.string.account_import_complete)
+            view?.findViewById<View>(R.id.account_import_now)?.visibility = View.GONE
+            view?.findViewById<View>(R.id.account_import_later)?.visibility = View.GONE
+            return
+        }
+        if (overview.subjectCount + overview.taskCount == 0) {
+            panel.visibility = View.GONE
+            return
+        }
+        val state = syncState
+        val importing = importState?.status == LegacyImportStateEntity.QUEUED ||
+            importState?.status == LegacyImportStateEntity.VERIFYING
+        val needsReview = importState?.status == LegacyImportStateEntity.NEEDS_REVIEW
+        val message = when {
+            importing -> getString(R.string.account_import_queued)
+            needsReview -> getString(R.string.account_import_review)
+            state?.initialPullCompleted != true -> getString(R.string.account_import_waiting_sync)
+            importState?.status == LegacyDataImporter.DEFERRED -> getString(R.string.account_import_deferred)
+            else -> getString(
+                R.string.account_import_counts,
+                (app.accountSessionState.value as? AccountSessionState.Ready)?.email.orEmpty(),
+                overview.subjectCount,
+                overview.taskCount,
+                overview.stepCount,
+                overview.planEntryCount
+            )
+        }
+        view?.findViewById<TextView>(R.id.account_import_status)?.text = message
+        view?.findViewById<View>(R.id.account_import_now)?.apply {
+            visibility = if (importing || needsReview) View.GONE else View.VISIBLE
+            isEnabled = state?.initialPullCompleted == true
+        }
+        view?.findViewById<View>(R.id.account_import_later)?.visibility =
+            if (importing || needsReview) View.GONE else View.VISIBLE
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }

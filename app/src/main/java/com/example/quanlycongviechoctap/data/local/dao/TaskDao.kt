@@ -23,6 +23,15 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): TaskEntity?
 
+    @Query("SELECT * FROM tasks WHERE syncId = :syncId LIMIT 1")
+    suspend fun getBySyncId(syncId: String): TaskEntity?
+
+    @Query("SELECT * FROM tasks WHERE subjectId = :subjectId ORDER BY id")
+    suspend fun getAllBySubject(subjectId: Long): List<TaskEntity>
+
+    @Query("SELECT * FROM tasks ORDER BY id")
+    suspend fun getAll(): List<TaskEntity>
+
     @Query("UPDATE tasks SET status = :status, syncVersion = syncVersion + 1 WHERE id = :id")
     suspend fun updateStatusAndIncrementSyncVersion(id: Long, status: String)
 
@@ -43,4 +52,7 @@ interface TaskDao {
 
     @Query("DELETE FROM tasks WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM tasks WHERE syncId = :syncId")
+    suspend fun deleteBySyncId(syncId: String)
 }

@@ -106,7 +106,10 @@ class MainActivity : AppCompatActivity(), SectionNavigator {
     override fun onResume() {
         super.onResume()
         resetNavigationIfProfileChanged()
-        (application as StudyApplication).refreshReminders()
+        (application as StudyApplication).apply {
+            refreshReminders()
+            syncNow(retryFailed = true)
+        }
     }
 
     private fun resetNavigationIfProfileChanged() {

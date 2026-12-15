@@ -17,6 +17,9 @@ interface StepDao {
     @Query("SELECT * FROM steps WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): StepEntity?
 
+    @Query("SELECT * FROM steps WHERE syncId = :syncId LIMIT 1")
+    suspend fun getBySyncId(syncId: String): StepEntity?
+
     @Query("SELECT COUNT(*) FROM steps")
     fun observeCount(): Flow<Int>
 
@@ -25,4 +28,7 @@ interface StepDao {
 
     @Query("DELETE FROM steps WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM steps WHERE taskId = :taskId")
+    suspend fun deleteByTaskId(taskId: Long)
 }

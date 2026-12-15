@@ -6,7 +6,7 @@
    See https://developer.android.com/about/versions/12/backup-restore
 -->
 <full-backup-content>
-    <!-- Guest data stays portable. Account databases and session/device state are excluded. -->
+    <!-- Guest data and its transfer-claim ledger stay portable. Account outboxes remain excluded. -->
     <include domain="database" path="study_planner.db" />
     <!--
    <include domain="sharedpref" path="."/>

@@ -12,6 +12,7 @@ import com.example.quanlycongviechoctap.data.local.StudyProfileSession
 import com.example.quanlycongviechoctap.reminders.ReminderNotifications
 import com.example.quanlycongviechoctap.reminders.ReminderScheduler
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import com.example.quanlycongviechoctap.auth.AccountSessionState
 import com.example.quanlycongviechoctap.auth.FirebaseAccountSession
 import com.example.quanlycongviechoctap.auth.awaitResult
@@ -38,6 +39,21 @@ class StudyApplication : Application() {
     private val reminderRefresh = kotlinx.coroutines.flow.MutableStateFlow(0L)
     fun refreshReminders() { reminderRefresh.value += 1 }
 
+    fun syncNow(retryFailed: Boolean = false) {
+        val uid = firebaseAuth.currentUser?.uid ?: return
+        val profile = StudyProfile.forUid(uid)
+        if (profileSession.current == profile) {
+            if (retryFailed) {
+                appScope.launch {
+                    StudyDatabase.getDatabase(this@StudyApplication, profile).syncOperationDao().retryFailed()
+                    com.example.quanlycongviechoctap.data.sync.SyncScheduler.enqueue(this@StudyApplication, uid)
+                }
+            } else {
+                com.example.quanlycongviechoctap.data.sync.SyncScheduler.enqueue(this, uid)
+            }
+        }
+    }
+
     val profileSession: StudyProfileSession by lazy { StudyProfileSession.persistent(this) }
     private val repositories = mutableMapOf<String, StudyRepository>()
 
@@ -53,7 +69,8 @@ class StudyApplication : Application() {
                 subjectDao = database.subjectDao(),
                 taskDao = database.taskDao(),
                 stepDao = database.stepDao(),
-                planEntryDao = database.planEntryDao()
+                planEntryDao = database.planEntryDao(),
+                syncOperationDao = if (profile.isGuest) null else database.syncOperationDao()
             ).also { repositories[profile.storageKey] = it }
         }
     }
@@ -76,6 +93,19 @@ class StudyApplication : Application() {
             ReminderNotifications.cancelOtherProfiles(this, profile)
         }
         firebaseAccountSession.start()
+        appScope.launch {
+            firebaseAccountSession.state.collectLatest { state ->
+                if (state is AccountSessionState.Ready && state.uid != null) syncNow(retryFailed = true)
+            }
+        }
+        appScope.launch {
+            profileSession.activeProfile.collectLatest { profile ->
+                if (profile.isGuest) return@collectLatest
+                repositoryFor(profile).observePendingCount().drop(1).collect { pending ->
+                    if (pending > 0) syncNow()
+                }
+            }
+        }
         ReminderNotifications.createChannel(this)
         appScope.launch {
             val scheduler = ReminderScheduler(this@StudyApplication)
