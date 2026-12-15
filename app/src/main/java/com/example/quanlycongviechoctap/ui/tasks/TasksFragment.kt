@@ -343,7 +343,7 @@ class TasksFragment : Fragment() {
         details.findViewById<TextView>(R.id.task_detail_subject).text =
             getString(R.string.task_detail_subject, subjectName)
         details.findViewById<TextView>(R.id.task_detail_priority).text =
-            getString(priorityLabel(task.priority))
+            getString(R.string.task_detail_priority, getString(priorityLabel(task.priority)))
         details.findViewById<TextView>(R.id.task_detail_due).text =
             getString(R.string.task_detail_due, formatDateTime(task.dueAtMillis))
         details.findViewById<TextView>(R.id.task_detail_progress).text =

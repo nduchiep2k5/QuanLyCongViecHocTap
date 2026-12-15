@@ -112,7 +112,12 @@ class SubjectsFragment : Fragment() {
             if (!isAdded) return@launch
 
             val message = if (taskCount > 0) {
-                getString(R.string.subject_delete_with_tasks, subject.subjectName, taskCount)
+                resources.getQuantityString(
+                    R.plurals.subject_delete_with_tasks,
+                    taskCount,
+                    subject.subjectName,
+                    taskCount
+                )
             } else {
                 getString(R.string.subject_delete_without_tasks, subject.subjectName)
             }

@@ -5,6 +5,7 @@
         <item name="colorSecondary">@color/brand_secondary</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@color/app_background</item>
+        <item name="android:windowBackground">@color/app_background</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
 

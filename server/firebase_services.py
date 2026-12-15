@@ -17,7 +17,6 @@ import firebase_admin
 from firebase_admin import App
 from firebase_admin import auth as firebase_auth
 from firebase_admin import credentials, firestore
-from firebase_admin import messaging as firebase_messaging
 
 logger = logging.getLogger("firebase_admin")
 
@@ -46,28 +45,13 @@ class FirebasePermissionError(RuntimeError):
     """Raised when Firebase identifies a disabled account."""
 
 
-class FirebaseMessagingClient:
-    """FCM sender bound to the initialized Firebase app."""
-
-    def __init__(self, app: App) -> None:
-        self._app = app
-
-    def send(self, message: firebase_messaging.Message, *, dry_run: bool = False) -> str:
-        try:
-            return firebase_messaging.send(message, app=self._app, dry_run=dry_run)
-        except Exception as exc:
-            logger.warning("Firebase Cloud Messaging request failed (%s)", type(exc).__name__)
-            raise FirebaseOperationError("Firebase Cloud Messaging request failed") from exc
-
-
 @dataclass(frozen=True)
 class FirebaseServices:
-    """Initialized Admin SDK handles for Auth, Firestore, and FCM."""
+    """Initialized Admin SDK handles for Firebase Authentication and Firestore."""
 
     app: App
     auth: firebase_auth.Client
     firestore: firestore.Client
-    messaging: FirebaseMessagingClient
 
     def verify_id_token(self, id_token: str) -> dict:
         """Verify a Firebase ID token and return its trusted claims."""
@@ -138,7 +122,6 @@ def initialize_firebase() -> FirebaseServices:
                 app=app,
                 auth=firebase_auth.Client(app),
                 firestore=firestore.client(app=app),
-                messaging=FirebaseMessagingClient(app),
             )
         except Exception as exc:
             logger.warning("Firebase Admin SDK initialization failed (%s)", type(exc).__name__)

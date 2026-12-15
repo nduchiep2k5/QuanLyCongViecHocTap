@@ -28,6 +28,9 @@ server/.pytest_cache/
 **/*firebase-admin*.json
 **/*service-account*.json
 
+# Firebase Android client configuration is supplied locally per Firebase project
+/app/google-services.json
+
 # Firebase CLI local emulator state and diagnostics
 .firebase/
 firebase-debug.log

@@ -102,7 +102,7 @@
                         android:layout_height="52dp"
                         android:background="@drawable/bg_number_badge"
                         android:gravity="center"
-                        android:text="✓"
+                        android:text="@string/symbol_check"
                         android:textColor="@color/brand_primary"
                         android:textSize="23sp"
                         android:fontFamily="sans-serif-medium" />

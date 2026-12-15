@@ -369,7 +369,11 @@ class AccountFragment : Fragment() {
                 R.string.account_sync_error, state.lastError.orEmpty().removePrefix("HTTP_")
             )
             state.lastError == "SYNC_ERROR" -> getString(R.string.account_sync_generic_error)
-            conflictCount > 0 -> getString(R.string.account_sync_conflict, conflictCount)
+            conflictCount > 0 -> resources.getQuantityString(
+                R.plurals.account_sync_conflict,
+                conflictCount,
+                conflictCount
+            )
             !state.initialPullCompleted -> getString(R.string.account_sync_first_pull)
             state.lastSuccessMillis == null -> getString(R.string.account_sync_restore_ready)
             accountHasNoData -> getString(R.string.account_sync_empty)

@@ -2,6 +2,7 @@ package com.example.quanlycongviechoctap.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.annotation.SuppressLint
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,6 +58,7 @@ class StudyProfileSession private constructor(
     val activeProfile: StateFlow<StudyProfile> = mutableActiveProfile.asStateFlow()
     val current: StudyProfile get() = mutableActiveProfile.value
 
+    @SuppressLint("UseKtx") // Check commit() so the session changes only after durable persistence.
     fun activate(profile: StudyProfile) {
         synchronized(lock) {
             if (mutableActiveProfile.value == profile) return

@@ -8,8 +8,4 @@
 <full-backup-content>
     <!-- Guest data and its transfer-claim ledger stay portable. Account outboxes remain excluded. -->
     <include domain="database" path="study_planner.db" />
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
 </full-backup-content>

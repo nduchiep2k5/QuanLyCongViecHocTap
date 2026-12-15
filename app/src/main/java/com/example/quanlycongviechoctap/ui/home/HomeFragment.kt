@@ -4,7 +4,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Toast
 import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
@@ -17,6 +16,8 @@ import com.example.quanlycongviechoctap.ui.AppSection
 import com.example.quanlycongviechoctap.ui.StudyViewModel
 import com.google.android.material.card.MaterialCardView
 import kotlinx.coroutines.launch
+import java.text.NumberFormat
+import java.util.Locale
 
 class HomeFragment : Fragment() {
     private val studyViewModel: StudyViewModel by activityViewModels()
@@ -30,10 +31,6 @@ class HomeFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         view.findViewById<com.google.android.material.button.MaterialButton>(R.id.button_account)
             .setOnClickListener { (activity as? SectionNavigator)?.openAccount() }
-        view.findViewById<com.google.android.material.button.MaterialButton>(R.id.button_inbox)
-            .setOnClickListener {
-                Toast.makeText(requireContext(), R.string.inbox_not_available, Toast.LENGTH_SHORT).show()
-            }
 
         val destinations = mapOf(
             R.id.card_subjects to AppSection.SUBJECTS,
@@ -51,14 +48,15 @@ class HomeFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 studyViewModel.overview.collect { overview ->
+                    val numberFormat = NumberFormat.getIntegerInstance(Locale.getDefault())
                     view.findViewById<TextView>(R.id.count_subjects).text =
-                        overview.subjectCount.toString()
+                        numberFormat.format(overview.subjectCount)
                     view.findViewById<TextView>(R.id.count_tasks).text =
-                        overview.taskCount.toString()
+                        numberFormat.format(overview.taskCount)
                     view.findViewById<TextView>(R.id.count_steps).text =
-                        overview.stepCount.toString()
+                        numberFormat.format(overview.stepCount)
                     view.findViewById<TextView>(R.id.count_plan_entries).text =
-                        overview.planEntryCount.toString()
+                        numberFormat.format(overview.planEntryCount)
                 }
             }
         }

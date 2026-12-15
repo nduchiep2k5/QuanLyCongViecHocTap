@@ -121,7 +121,11 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
         view.findViewById<View>(R.id.dashboard_empty).visibility = if (empty) View.VISIBLE else View.GONE
         view.findViewById<View>(R.id.dashboard_nearest_empty).visibility = if (summary.nearest.isEmpty()) View.VISIBLE else View.GONE
         view.findViewById<View>(R.id.dashboard_no_results).visibility = if (!empty && summary.results.isEmpty()) View.VISIBLE else View.GONE
-        view.findViewById<TextView>(R.id.dashboard_result_count).text = getString(R.string.dashboard_result_count, summary.results.size)
+        view.findViewById<TextView>(R.id.dashboard_result_count).text = resources.getQuantityString(
+            R.plurals.dashboard_result_count,
+            summary.results.size,
+            summary.results.size
+        )
         val subjectNames = subjects.associate { it.id to it.subjectName }
         renderRows(view.findViewById(R.id.dashboard_nearest_list), summary.nearest, subjectNames, now)
         renderRows(view.findViewById(R.id.dashboard_results), summary.results, subjectNames, now)

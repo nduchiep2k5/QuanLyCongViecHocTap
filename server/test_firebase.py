@@ -1,7 +1,7 @@
 import os
 import tempfile
 import unittest
-from unittest.mock import Mock, patch, sentinel
+from unittest.mock import patch, sentinel
 
 import firebase_services
 import main
@@ -30,7 +30,7 @@ class FirebaseServiceTests(unittest.TestCase):
                 firebase_services.initialize_firebase()
         self.assertNotIn("/missing", str(caught.exception))
 
-    def test_admin_app_and_three_clients_are_created_only_once(self):
+    def test_admin_app_and_auth_firestore_clients_are_created_only_once(self):
         with tempfile.NamedTemporaryFile() as credential_file:
             with patch.dict(
                 os.environ,
@@ -56,25 +56,10 @@ class FirebaseServiceTests(unittest.TestCase):
         self.assertIs(services.app, sentinel.app)
         self.assertIs(services.auth, sentinel.auth)
         self.assertIs(services.firestore, sentinel.firestore)
-        self.assertIsInstance(services.messaging, firebase_services.FirebaseMessagingClient)
         certificate.assert_called_once_with(credential_file.name)
         initialize_app.assert_called_once_with(sentinel.credential)
         auth_client.assert_called_once_with(sentinel.app)
         firestore_client.assert_called_once_with(app=sentinel.app)
-
-    def test_messaging_client_binds_the_initialized_app_and_sanitizes_errors(self):
-        client = firebase_services.FirebaseMessagingClient(sentinel.app)
-        send = Mock(return_value="message-id")
-        with patch.object(firebase_services.firebase_messaging, "send", send):
-            self.assertEqual("message-id", client.send(sentinel.message))
-        send.assert_called_once_with(sentinel.message, app=sentinel.app, dry_run=False)
-
-        with patch.object(
-            firebase_services.firebase_messaging, "send", side_effect=RuntimeError("details")
-        ):
-            with self.assertRaises(firebase_services.FirebaseOperationError) as caught:
-                client.send(sentinel.message)
-        self.assertNotIn("details", str(caught.exception))
 
     def test_client_setup_errors_are_reported_without_leaking_provider_details(self):
         with tempfile.NamedTemporaryFile() as credential_file:

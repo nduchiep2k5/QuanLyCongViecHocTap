@@ -1,6 +1,6 @@
 # API đồng bộ cá nhân (P03–P05)
 
-FastAPI là đường truy cập duy nhất tới dữ liệu cá nhân trên Firestore. Các route dưới đây lấy UID từ Firebase ID token đã xác minh bởi dependency P02; UID, `syncId` hay `baseVersion` trong body không thể đổi tài khoản đích. Không gọi trực tiếp Firestore từ Android. P03 chỉ cung cấp API; Android chưa tự đồng bộ cho đến P04.
+FastAPI là đường truy cập duy nhất tới dữ liệu cá nhân trên Firestore. Các route dưới đây lấy UID từ Firebase ID token đã xác minh; UID, `syncId` hay `baseVersion` trong body không thể đổi tài khoản đích. Android ghi dữ liệu tài khoản vào Room/outbox, rồi đồng bộ và khôi phục qua FastAPI theo P04–P05. App Android không dùng Firestore SDK. Phạm vi chỉ gồm dữ liệu cá nhân; không có nhóm hoặc thông báo server.
 
 ## Cấu hình và quyền
 

@@ -10,24 +10,28 @@
     <string name="home_sections_title">Bắt đầu từ một khu vực</string>
     <string name="home_sections_subtitle">Chọn nội dung bạn muốn xem</string>
     <string name="section_subject_title">Quản lý môn học</string>
-    <string name="section_subject_description">Tập hợp các môn học và thông tin cần theo dõi trong học kỳ.</string>
     <string name="section_tasks_title">Quản lý nhiệm vụ</string>
-    <string name="section_tasks_description">Ghi nhận bài tập, đồ án và những việc cần hoàn thành.</string>
     <string name="section_progress_title">Các bước và tiến độ</string>
-    <string name="section_progress_description">Chia nhiệm vụ thành từng bước nhỏ và theo dõi tiến độ.</string>
     <string name="section_plan_title">Đề xuất kế hoạch, tổng quan</string>
-    <string name="section_plan_description">Xem lịch học tập và phân bổ thời gian cho các nhiệm vụ.</string>
     <string name="section_reminders_title">Nhắc việc và hạn nộp</string>
-    <string name="section_reminders_description">Theo dõi các mốc thời gian và hạn nộp sắp tới.</string>
-    <string name="section_number">KHU VỰC %1$02d</string>
     <string name="section_back">←  Quay lại</string>
-    <string name="section_placeholder_title">Màn hình khởi tạo</string>
-    <string name="section_placeholder_body">Khu vực này đã sẵn sàng. Các chức năng chi tiết sẽ được bổ sung ở giai đoạn tiếp theo.</string>
     <string name="home_card_subjects_description">Danh sách môn học</string>
     <string name="home_card_tasks_description">Bài tập và việc cần làm</string>
     <string name="home_card_progress_description">Theo dõi từng bước</string>
     <string name="home_card_plan_description">Lịch và phân bổ thời gian</string>
     <string name="home_card_reminders_description">Mốc thời gian quan trọng</string>
+    <string name="home_initial_count">0</string>
+    <string name="home_section_number_subjects">01</string>
+    <string name="home_section_number_tasks">02</string>
+    <string name="home_section_number_progress">03</string>
+    <string name="home_section_number_plan">04</string>
+    <string name="home_section_number_reminders">05</string>
+    <string name="symbol_chevron">›</string>
+    <string name="symbol_add">+</string>
+    <string name="symbol_check">✓</string>
+    <string name="symbol_move_up">↑</string>
+    <string name="symbol_move_down">↓</string>
+    <string name="auth_restoring_session">Đang khôi phục phiên học tập…</string>
     <string name="subjects_subtitle">Thêm và sắp xếp các môn học cần theo dõi.</string>
     <string name="subjects_add">Thêm môn học</string>
     <string name="subjects_empty_title">Chưa có môn học</string>
@@ -39,7 +43,9 @@
     <string name="subject_edit_title">Sửa môn học</string>
     <string name="subject_delete_title">Xóa môn học?</string>
     <string name="subject_delete_without_tasks">Bạn có chắc muốn xóa môn học “%1$s” không?</string>
-    <string name="subject_delete_with_tasks">Môn học “%1$s” đang có %2$d nhiệm vụ. Nếu xóa môn học, các nhiệm vụ, bước và mục kế hoạch liên quan cũng sẽ bị xóa. Bạn có muốn tiếp tục?</string>
+    <plurals name="subject_delete_with_tasks">
+        <item quantity="other">Môn học “%1$s” đang có %2$d nhiệm vụ. Nếu xóa môn học, các nhiệm vụ, bước và mục kế hoạch liên quan cũng sẽ bị xóa. Bạn có muốn tiếp tục?</item>
+    </plurals>
     <string name="action_save">Lưu</string>
     <string name="action_cancel">Hủy</string>
     <string name="action_edit">Sửa</string>
@@ -82,8 +88,6 @@
     <string name="task_due_label">Ngày và giờ hạn nộp</string>
     <string name="task_due_unset">Chưa chọn hạn nộp</string>
     <string name="task_due_inline">Hạn nộp: %1$s</string>
-    <string name="task_date_picker_title">Chọn ngày nộp</string>
-    <string name="task_time_picker_title">Chọn giờ nộp</string>
     <string name="progress_subtitle">Chọn nhiệm vụ để quản lý các bước và theo dõi phần việc đã hoàn thành.</string>
     <string name="progress_task_label">Nhiệm vụ</string>
     <string name="progress_task_hint">Chọn nhiệm vụ</string>
@@ -141,7 +145,9 @@
     <string name="plan_no_remaining_steps">Không còn bước nào chưa hoàn thành. Không có kế hoạch mới để tạo.</string>
     <string name="plan_no_due_date">Nhiệm vụ chưa có hạn nộp nên chưa thể xếp kế hoạch.</string>
     <string name="plan_overdue">Nhiệm vụ đã quá hạn (%1$s). Không thể lập kế hoạch mới.</string>
-    <string name="plan_not_enough_days">Còn %1$d ngày, chỉ xếp được tối đa %2$d/%3$d bước ở mức %4$d bước mỗi ngày. Không lưu kế hoạch thiếu bước; hãy tăng giới hạn mỗi ngày hoặc xử lý nhiệm vụ trước hạn.</string>
+    <plurals name="plan_not_enough_days">
+        <item quantity="other">Còn %1$d ngày, chỉ xếp được tối đa %2$d/%3$d bước ở mức %4$d bước mỗi ngày. Không lưu kế hoạch thiếu bước; hãy tăng giới hạn mỗi ngày hoặc xử lý nhiệm vụ trước hạn.</item>
+    </plurals>
     <string name="plan_saved">Đã lưu đề xuất. Bạn có thể xem lại trong mục Kế hoạch đã lưu.</string>
     <string name="plan_stale">Dữ liệu nhiệm vụ đã thay đổi hoặc hạn nộp đã qua. Hãy tạo lại đề xuất trước khi lưu.</string>
     <string name="plan_step_item">• %1$s</string>
@@ -180,7 +186,9 @@ Nhắc: %4$s</string>
     <string name="dashboard_todo">Chưa bắt đầu</string>
     <string name="dashboard_in_progress">Đang thực hiện</string>
     <string name="dashboard_clear">Xóa tìm kiếm và bộ lọc</string>
-    <string name="dashboard_result_count">%1$d nhiệm vụ phù hợp</string>
+    <plurals name="dashboard_result_count">
+        <item quantity="other">%1$d nhiệm vụ phù hợp</item>
+    </plurals>
     <string name="dashboard_no_results">Không có nhiệm vụ phù hợp. Hãy đổi từ khóa hoặc xóa bộ lọc.</string>
     <string name="dashboard_no_data">Chưa có nhiệm vụ. Hãy thêm môn học và nhiệm vụ để bắt đầu theo dõi tiến độ.</string>
     <string name="dashboard_manage">Quản lý nhiệm vụ</string>
@@ -208,7 +216,6 @@ Nhắc: %4$s</string>
     <string name="account_sign_out">Đăng xuất</string>
     <string name="account_password_mismatch">Mật khẩu xác nhận không khớp.</string>
     <string name="account_email_required">Vui lòng nhập email hợp lệ.</string>
-    <string name="account_password_required">Vui lòng nhập mật khẩu.</string>
     <string name="account_password_short">Mật khẩu cần có ít nhất 6 ký tự.</string>
     <string name="account_reset_sent">Nếu email hợp lệ, hướng dẫn đặt lại mật khẩu đã được gửi.</string>
     <string name="account_created">Đã tạo tài khoản và đăng nhập.</string>
@@ -232,14 +239,16 @@ Nhắc: %4$s</string>
     <string name="account_restore_hint">Trước khi đổi máy, trên máy cũ hãy bấm Đồng bộ ngay, chờ số thay đổi chờ gửi về 0 và xử lý hết xung đột.</string>
     <string name="account_sync_database_initializing">Đang khởi tạo hồ sơ đồng bộ trên thiết bị…</string>
     <string name="account_sync_first_pull">Đang tải dữ liệu tài khoản lần đầu…</string>
-    <string name="account_sync_restore_ready">Snapshot đã tải nhưng lượt đồng bộ chưa hoàn tất. Hãy thử lại.</string>
+    <string name="account_sync_restore_ready">Dữ liệu đã tải nhưng lượt đồng bộ chưa hoàn tất. Hãy thử lại.</string>
     <string name="account_sync_empty">Tài khoản hiện chưa có dữ liệu đã đồng bộ để khôi phục.</string>
     <string name="account_sync_running">Đang đồng bộ…</string>
     <string name="account_sync_idle">Dữ liệu đã được kiểm tra với máy chủ.</string>
     <string name="account_sync_auth_error">Phiên đăng nhập hết hạn. Đăng nhập lại để tiếp tục.</string>
     <string name="account_sync_forbidden">Tài khoản hiện không được phép đồng bộ.</string>
     <string name="account_sync_network_error">Chưa kết nối được máy chủ. Thay đổi vẫn đang chờ trên thiết bị.</string>
-    <string name="account_sync_conflict">Có %1$d xung đột cần bạn chọn cách xử lý.</string>
+    <plurals name="account_sync_conflict">
+        <item quantity="other">Có %1$d xung đột cần bạn chọn cách xử lý.</item>
+    </plurals>
     <string name="account_sync_error">Máy chủ từ chối một thay đổi (%1$s). Dữ liệu cục bộ vẫn được giữ.</string>
     <string name="account_sync_pending">Chờ gửi: %1$d · Lỗi: %2$d · Xung đột: %3$d</string>
     <string name="account_sync_generic_error">Có lỗi khi đồng bộ. Hãy thử lại; dữ liệu trên thiết bị vẫn được giữ.</string>
@@ -267,6 +276,4 @@ Nhắc: %4$s</string>
     <string name="account_import_review">Nội dung khách chưa được xác nhận chuyển. Dữ liệu vẫn được giữ trên thiết bị này.</string>
     <string name="account_import_started">Đã bắt đầu nhập %1$d mục.</string>
     <string name="account_import_error">Không thể bắt đầu nhập. Dữ liệu khách vẫn được giữ nguyên.</string>
-    <string name="inbox_title">Hộp thư</string>
-    <string name="inbox_not_available">Hộp thư chưa được triển khai.</string>
 </resources>

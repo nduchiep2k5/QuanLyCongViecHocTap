@@ -28,6 +28,9 @@ import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.combine
+import java.text.NumberFormat
+import java.text.ParsePosition
+import java.util.Locale
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.time.Instant
@@ -99,11 +102,12 @@ class StudyPlanFragment : Fragment() {
                 requireContext(),
                 android.R.layout.simple_dropdown_item_1line,
                 (StudyPlanGenerator.MIN_STEPS_PER_DAY..StudyPlanGenerator.MAX_STEPS_PER_DAY)
-                    .map { it.toString() }
+                    .map { NumberFormat.getIntegerInstance(Locale.getDefault()).format(it) }
             )
         )
         dailyLimitPicker.setText(
-            StudyPlanGenerator.DEFAULT_STEPS_PER_DAY.toString(),
+            NumberFormat.getIntegerInstance(Locale.getDefault())
+                .format(StudyPlanGenerator.DEFAULT_STEPS_PER_DAY),
             false
         )
         dailyLimitPicker.setOnItemClickListener { _, _, _, _ -> clearProposal() }
@@ -207,7 +211,7 @@ class StudyPlanFragment : Fragment() {
     private fun createPreview() {
         val taskId = selectedTaskId ?: return
         if (previewJob?.isActive == true) return
-        val maxStepsPerDay = dailyLimitPicker.text?.toString()?.toIntOrNull()
+        val maxStepsPerDay = parseDailyLimit()
         if (maxStepsPerDay == null) {
             showStatus(R.string.plan_invalid_limit)
             return
@@ -266,11 +270,12 @@ class StudyPlanFragment : Fragment() {
                 formatDateTime(proposal.dueAtMillis)
             )
             is StudyPlanProposal.NotEnoughDays -> showStatus(
-                R.string.plan_not_enough_days,
+                R.plurals.plan_not_enough_days,
+                proposal.availableDays,
                 proposal.availableDays,
                 proposal.capacity,
                 proposal.stepCount,
-                dailyLimitPicker.text?.toString()?.toIntOrNull() ?: StudyPlanGenerator.DEFAULT_STEPS_PER_DAY
+                parseDailyLimit() ?: StudyPlanGenerator.DEFAULT_STEPS_PER_DAY
             )
         }
     }
@@ -319,12 +324,24 @@ class StudyPlanFragment : Fragment() {
         statusMessage.visibility = View.GONE
     }
 
+    private fun parseDailyLimit(): Int? {
+        val text = dailyLimitPicker.text?.toString().orEmpty()
+        val position = ParsePosition(0)
+        val parsed = NumberFormat.getIntegerInstance(Locale.getDefault()).parse(text, position)
+            ?: return null
+        return parsed.toInt().takeIf { position.index == text.length }
+    }
+
     private fun showStatus(
         messageRes: Int,
         vararg formatArgs: Any,
         isError: Boolean = true
     ) {
-        statusMessage.text = getString(messageRes, *formatArgs)
+        statusMessage.text = if (messageRes == R.plurals.plan_not_enough_days) {
+            resources.getQuantityString(messageRes, formatArgs[0] as Int, *formatArgs)
+        } else {
+            getString(messageRes, *formatArgs)
+        }
         val color = if (isError) R.color.danger else R.color.brand_primary
         statusMessage.setTextColor(ContextCompat.getColor(requireContext(), color))
         statusMessage.visibility = View.VISIBLE

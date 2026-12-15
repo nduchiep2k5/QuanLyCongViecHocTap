@@ -1,101 +1,77 @@
-# Đối chiếu yêu cầu đề tài 3: Quản lý công việc học tập
+# Đối chiếu yêu cầu và bằng chứng kiểm thử
 
-## Phạm vi và trạng thái
+## Phạm vi rà soát
 
-- Nhánh hiện tại: `fix/ai-integration`; tại thời điểm bắt đầu nhánh đã trỏ cùng commit với `develop` (`59a14c7`). Các thay đổi trong lượt này chưa commit, push hoặc merge.
-- AI dùng FastAPI/OpenAI. Khóa nằm trong `server/.env` trên máy chạy backend; Android chỉ biết URL backend.
-- Trang chủ có 5 lựa chọn. Tổng quan và trình lập kế hoạch là màn hình con; không hiển thị tên/mã thành viên trên giao diện.
+Phạm vi của sản phẩm kết thúc tại P05. Không triển khai P06, P07, P08 hoặc P09 cũ trong `KE_HOACH_FIREBASE.md`; ứng dụng hiện không có nhóm, hộp thư, FCM, Cloud Functions hay Cloud Storage.
 
-## Bảng yêu cầu và cách kiểm tra
+Rà soát được thực hiện trên nhánh `fix/final-integration`, tạo từ `develop` tại `afb998c`. Thay đổi chưa commit, push hoặc merge. Nhánh `develop` không bị thay đổi.
 
-| Yêu cầu | Vị trí triển khai | Cách kiểm tra | Kết quả thực tế |
+## Ma trận chức năng
+
+| Yêu cầu | Thành phần chính | Bằng chứng đã chạy | Trạng thái và giới hạn |
 | --- | --- | --- | --- |
-| Quản lý môn học | `app/src/main/java/com/example/quanlycongviechoctap/ui/subjects/SubjectsFragment.kt`; `data/StudyRepository.kt`; `data/local/dao/SubjectDao.kt` | Thêm, sửa, xóa; xóa môn có nhiệm vụ phải xác nhận. `FinalFlowTest` tạo môn qua form; repository test xác minh xóa dây chuyền. | Đạt trên Pixel 6 API 35; test instrumentation đầy đủ thành công. |
-| Quản lý nhiệm vụ và hạn nộp | `ui/tasks/TasksFragment.kt`; `data/local/entity/TaskEntity.kt`; `data/local/dao/TaskDao.kt` | Tạo/sửa/xóa nhiệm vụ, chọn môn/ưu tiên/hạn, xem chi tiết; kiểm tra hạn trong Tổng quan và Nhắc việc. | Đạt; luồng UI tạo nhiệm vụ và các test tổng quan/hạn nộp thành công. |
-| Nhắc việc | `reminders/ReminderPolicy.kt`, `ReminderScheduler.kt`, `ReminderWorker.kt`, `ReminderNotifications.kt`; `ui/reminders/RemindersFragment.kt` | Kiểm tra lịch WorkManager được thay/hủy; worker đọc lại trạng thái, quyền và hạn; quyền bị từ chối không làm mất danh sách hạn. | Đạt trong instrumentation trên emulator. Thời điểm notification thật vẫn phụ thuộc Android/WorkManager; xem mục giới hạn bên dưới. |
-| Theo dõi tiến độ | `ui/progress/StepsProgressFragment.kt`; `data/TaskProgress.kt`; `data/StudyRepository.kt` | Tích/bỏ tích bước, thay thứ tự, sửa/xóa; kiểm tra 0%, 33%, 66%, 100%; giữ dữ liệu sau mở Activity lại. | Đạt bằng UI/repository test; live AI test cũng hoàn thành một bước và đọc lại trạng thái. |
-| AI chia nhiệm vụ thành bước | Android: `data/AiStudyClient.kt`, `ui/StudyViewModel.kt`, `ui/progress/StepsProgressFragment.kt`; backend: `server/main.py` `/ai/task-breakdown` | Gửi nhiệm vụ “Hoàn thành bài tập lớn Android”; kiểm tra phản hồi 3–12 bước, không rỗng/trùng; sửa nội dung rồi xác nhận lưu; thử hủy và lỗi. | Đạt bằng gọi OpenAI thật và `AiLiveIntegrationTest`; phản hồi thực tế dưới đây có 8 bước. Kiểm thử UI fake chỉ dùng làm test và không được tính là bằng chứng AI. |
-| AI đề xuất kế hoạch | Android: `data/AiStudyClient.kt`, `data/StudyPlanGenerator.kt`, `data/StudyRepository.kt`, `ui/plan/StudyPlanFragment.kt`; backend: `server/main.py` `/ai/study-plan` | Yêu cầu kế hoạch cho cùng nhiệm vụ; kiểm tra đủ ID đúng một lần, ngày hợp lệ, giới hạn bước/ngày; xem trước, hủy hoặc xác nhận lưu. | Đạt bằng gọi OpenAI thật ở backend và từ Android; Room lưu đầy đủ kế hoạch, bước được hoàn thành và Nhắc việc vẫn mở được. |
-| Một Trang chủ dẫn đến các chức năng; không có thông tin thành viên | `ui/home/HomeFragment.kt`, `ui/AppSection.kt`, `MainActivity.kt`, `res/layout/fragment_home.xml` | `FinalFlowTest` mở 5 khu vực; rà chuỗi giao diện và layout. | Đạt; chỉ có 5 lựa chọn ở Trang chủ, các màn hình khác được mở từ Trang chủ/Tổng quan/nhiệm vụ. Không tìm thấy tên hoặc mã thành viên trong tài nguyên giao diện. |
+| Quản lý môn học | `ui/subjects/SubjectsFragment.kt`, `data/StudyRepository.kt`, `data/local/dao/SubjectDao.kt` | `FinalFlowTest`, `StudyPlanRepositoryTest.deletingTaskAndSubjectCascadesWithoutAffectingOtherSubjects` | Luồng thêm và xóa dây chuyền được kiểm tra trên emulator; sửa/xóa và xác nhận xóa cần kiểm tra thủ công theo README. |
+| Quản lý nhiệm vụ và hạn nộp | `ui/tasks/TasksFragment.kt`, `data/local/entity/TaskEntity.kt`, DAO Room | `FinalFlowTest`, `DashboardUiTest`, `StudyPlanRepositoryTest` | Lưu hạn, thay hạn làm mất kế hoạch cũ, xóa dây chuyền và thống kê được kiểm tra tự động. |
+| AI chia nhiệm vụ thành bước | Android `data/AiStudyClient.kt`, `ui/progress/StepsProgressFragment.kt`; FastAPI `/ai/task-breakdown` | `AiStudyClientValidationTest`, `FinalFlowTest`, backend `test_main.py` | Hợp đồng và UI dùng test/fake đã chạy. Không gọi OpenAI thật trong lượt rà soát này; cần backend/key và kiểm tra thủ công nếu muốn xác minh chất lượng phản hồi live. |
+| AI đề xuất kế hoạch | `data/StudyPlanGenerator.kt`, `ui/plan/StudyPlanFragment.kt`, `StudyRepository` và FastAPI `/ai/study-plan` | `StudyPlanGeneratorTest`, `StudyPlanRepositoryTest`, backend `test_main.py` | Giới hạn ngày, bước, dữ liệu cũ và lưu Room đã test. Ca `AiLiveIntegrationTest` bị bỏ qua trong suite mặc định; chưa thử dịch vụ AI live. |
+| Theo dõi tiến độ | `data/TaskProgress.kt`, `ui/progress/StepsProgressFragment.kt`, DAO/Repository | `StepsProgressUiTest`, `StepsRepositoryTest`, `FinalFlowTest` | Tích/bỏ tích, cập nhật trạng thái, lưu sau mở lại và luồng 0/33/66/100% đã có kiểm thử tự động. |
+| Nhắc việc WorkManager | `reminders/ReminderScheduler.kt`, `ReminderWorker.kt`, `ReminderNotifications.kt`, `ui/reminders/RemindersFragment.kt` | `RemindersTest` (4 test trong suite instrumentation) | Lịch thay/hủy, điều kiện quyền, trạng thái nhiệm vụ và worker cũ được kiểm tra bằng WorkManager test driver/emulator. Không chứng minh thời điểm gửi thực trên mọi hãng máy; cần thử notification, Doze và quyền trên thiết bị thật. |
+| Tìm kiếm, lọc, thống kê | `data/DashboardCalculator.kt`, `ui/dashboard/DashboardFragment.kt` | `DashboardCalculatorTest`, `DashboardUiTest`, `FinalFlowTest` | Tìm có/không dấu, filter kết hợp, giữ filter khi tạo lại Activity và số tổng được kiểm tra. |
+| Đăng ký, đăng nhập, đăng xuất, quên mật khẩu | `ui/account/AccountFragment.kt`, `StudyApplication`, Firebase Auth | `FirebaseAccountUiTest`; Auth Emulator `FirebaseAuthEmulatorFlowTest.emulatorAuthSwitchesLocalProfilesAndKeepsGuestData` chạy riêng | Test Emulator riêng đạt 1/1, gồm sai/đúng mật khẩu, sign out, yêu cầu reset, giữ guest và đổi UID. Chưa gửi email/reset trên Firebase production. |
+| Firebase token và API xác thực | `server/auth.py`, route `/v1/me`, dependency FastAPI | `server/test_auth.py` | Thiếu/sai/hết hạn/revoked token, tài khoản disabled và cùng identity cho sync/AI được kiểm tra bằng test. Không dùng credential production. |
+| Đồng bộ nhiều thiết bị, retry, cô lập UID | `data/sync/SyncWorker.kt`, `SyncApiClient.kt`, `SyncRoomApplier.kt`, backend `server/sync_routes.py` | Android `OfflineSyncRepositoryTest`, `OfflineSyncIsolationAndImportTest`, `SyncApiClientTest`; Firestore Emulator `test_sync_emulator.py` (6/6) | Test Room, operation retry, UID isolation, idempotency, version conflict và tombstone đã chạy với emulator/fake. Không kết nối Firestore production hoặc hai điện thoại thật trong lượt này. |
+| Xử lý xung đột | `data/sync/SyncConflictResolver.kt`, `AccountFragment.kt`; Firestore transaction backend | `OfflineSyncRepositoryTest.conflictsKeepBothVersionsUntilAChoiceAndSaveCopyUsesNewUuid`; emulator `test_concurrent_edits_of_one_version_apply_only_one_change` | Hai thay đổi cùng version chỉ áp dụng một bản trên emulator; client giữ trạng thái để chọn. UX xử lý trực tiếp trên hai thiết bị vẫn cần kiểm tra thủ công. |
+| Khôi phục/đổi điện thoại | `SyncRoomApplier.kt`, `SyncSnapshotValidator.kt`, `StudyApplication`, màn hình Tài khoản | `OfflineSyncRepositoryTest` (snapshot lặp, snapshot không hợp lệ/atomic, snapshot rỗng); `OfflineSyncIsolationAndImportTest`; `RestartPersistenceTest` | Áp dụng snapshot, ngắt dữ liệu không đầy đủ, liên kết Room và nhập guest có xác nhận đã được kiểm tra trên emulator. Thử khôi phục thật trên thiết bị sạch hai lần vẫn là bước thủ công. |
+| Chế độ khách | `StudyProfile.kt`, `StudyDatabase.kt`, `LegacyDataImporter.kt` | `ProfileDataIsolationTest`, `OfflineSyncIsolationAndImportTest`, Auth Emulator test | Guest DB giữ nguyên khi đăng nhập/đăng xuất; nhập guest yêu cầu xác nhận và chỉ hoàn tất sau ACK/xác minh. Cần thử quy trình nâng cấp từ bản cài cũ thật trước khi bảo vệ. |
+| Nâng cấp Room, không xóa dữ liệu | `data/local/StudyDatabase.kt`, migration 1→2→3→4→5 | `DatabaseMigrationTest` (4 test) | Fixture schema v1, v2, v3 và v4 được nâng tới schema hiện tại; giữ dữ liệu/quan hệ cũ, kế hoạch lịch sử và tùy chọn nhắc. Fixture không thay thế nâng cấp APK trên thiết bị có dữ liệu thật. |
+| Sao lưu và chuyển thiết bị | `res/xml/backup_rules.xml`, `data_extraction_rules.xml` | Android Lint và build resources | Chỉ database khách được đưa vào backup/device transfer. Tài khoản và lịch nền được tạo lại theo UID/thiết bị; cần xác minh chính sách backup trên Android thật. |
+| Năm lựa chọn điều hướng, tiếng Việt, không thông tin nhóm | `ui/home/HomeFragment.kt`, `ui/AppSection.kt`, layout/strings | `FinalFlowTest`; `:app:lintDebug` | Placeholder “Hộp thư” và màn hình section rỗng đã xóa. Trang chủ giữ năm đích đang hoạt động; xác nhận trực quan trên màn hình nhỏ/font lớn là thủ công. |
 
-## Luồng hoàn chỉnh
+## Phạm vi Firebase và bảo mật
 
-| Bước | Kiểm thử / thao tác | Kết quả |
-| --- | --- | --- |
-| Tạo môn → tạo nhiệm vụ có hạn | `FinalFlowTest.createSubjectTaskStepsSavePlanCompleteSearchAndOpenAllFiveSections` | Đạt trên Pixel 6 API 35. |
-| AI chia bước | `AiLiveIntegrationTest.realAiBreaksDownAndPlansTheRequestedAndroidAssignment`; backend gọi OpenAI thật | Đạt; endpoint trả bước, UI Android hiển thị danh sách để xem lại. |
-| Chỉnh sửa và lưu bước | `FinalFlowTest` chỉnh nội dung danh sách trong hộp thoại rồi lưu; live test xác nhận lưu các bước thật | Đạt; dữ liệu chỉ ghi sau thao tác xác nhận. |
-| Hủy đề xuất / lỗi AI | `FinalFlowTest` hủy hộp thoại, gửi lại danh sách trùng và tạo lỗi AI test-only | Đạt; số bước cũ không đổi, không lưu trùng. |
-| AI đề xuất kế hoạch → xác nhận | `AiLiveIntegrationTest` qua `AiStudyClient` thật; gọi nút xem trước/lưu trên Android | Đạt; backend xác minh lịch trước khi trả, app xác minh lần nữa trước khi lưu Room. |
-| Bấm lưu lặp | `StudyPlanRepositoryTest.aiPlanDatesPersistAndRepeatedStepSaveDoesNotDuplicateRows` | Đạt; lưu lại thay lịch cùng nhiệm vụ, không nhân bản hàng; bước trùng tên không được thêm lại. |
-| Hoàn thành bước → cập nhật tiến độ | `FinalFlowTest` và `AiLiveIntegrationTest` | Đạt; Room phản ánh bước xong và phần trăm tiến độ cập nhật. |
-| Xem hạn và nhắc việc | `FinalFlowTest`, `RemindersTest`, `AiLiveIntegrationTest` | Đạt; nhiệm vụ có hạn còn trong Room, màn hình Nhắc việc mở được sau khi dùng AI. |
+- Firebase Android SDK dùng Authentication. Không có Android Firestore hoặc Firebase Messaging dependency.
+- Backend dùng Firebase Admin SDK cho Authentication và Firestore; không khởi tạo client Messaging. Không có mã nhóm, FCM, Functions hoặc Storage trong app/server hiện tại.
+- `firestore.rules` chặn truy cập Firestore trực tiếp từ client. FastAPI xác minh token rồi xác định UID; service account chỉ nằm ngoài repo qua `GOOGLE_APPLICATION_CREDENTIALS`.
+- `app/google-services.json` là cấu hình client cần cung cấp theo Firebase project và bị loại khỏi Git; file local không được đọc/in trong báo cáo. Firebase API key nhận diện project, không thay thế xác thực. Không đưa service-account private key, OpenAI key, ID token hay mật khẩu vào app/Git/log.
+- Cấu hình đồng bộ cần một Firestore database mặc định, phù hợp quota Spark trong giới hạn. Xem quota hiện hành tại [Firebase pricing plans](https://firebase.google.com/docs/projects/billing/firebase-pricing-plans) và [Firestore quotas](https://firebase.google.com/docs/firestore/quotas). Spark không lưu trữ/host FastAPI hoặc bao gồm chi phí OpenAI.
 
-## Migration, offline và an toàn dữ liệu
+## Kết quả kiểm thử đã chạy
 
-| Kiểm tra | Vị trí | Kết quả |
-| --- | --- | --- |
-| Schema v1 → v2 → v3 giữ dữ liệu môn, nhiệm vụ, bước, lịch cũ | `data/local/StudyDatabase.kt`; `androidTest/.../DatabaseMigrationTest.kt` | Đạt trên emulator. Cột liên kết bước của lịch cũ tiếp tục nullable; dữ liệu cũ được giữ. |
-| Schema v2 → v3 giữ quan hệ và mặc định nhắc tắt | `androidTest/.../DatabaseMigrationTest.kt` | Đạt trên emulator. |
-| Quản lý thủ công khi không dùng AI | Màn hình thủ công dùng `StudyRepository`/Room; các nút mạng chỉ là hai thao tác AI | Đạt qua test UI/Room chạy với backend AI giả hoặc không gọi backend. Chưa thực hiện thao tác tắt Wi-Fi bằng tay trên thiết bị thật. |
-| Hủy đề xuất/lỗi AI không xóa dữ liệu | Bản nháp AI không ghi xuống Room; repository chỉ lưu sau xác nhận và dùng transaction | Đạt qua test UI và test repository. |
-| Chống lưu trùng | `saveSuggestedSteps`, `saveStudyPlan`, index unique `plan_entries.stepId` | Đạt; test lặp lưu bước/kế hoạch không tạo bản sao. |
-| Khóa API không vào Android/Git/log | `.gitignore`; cấu hình server; rà APK, file Git đang theo dõi và output/log build | Đạt: APK 0 hit khóa/chuỗi khóa; Git đang theo dõi 0 hit; `server/.env` bị ignore; build/log 0 hit. Không hiển thị giá trị khóa trong báo cáo. |
-
-## Kết quả AI thật
-
-Ngày chạy: **12/12/2026**, múi giờ `Asia/Ho_Chi_Minh`. `server/.env` đã có cấu hình `OPENAI_API_KEY` và `OPENAI_MODEL`; giá trị không được in ra. Không dùng mock trong hai kết quả dưới đây.
-
-Nhiệm vụ: **Hoàn thành bài tập lớn Android**. Backend trả HTTP 200 cho chia bước và lập kế hoạch. Một kết quả chia bước thực tế gồm:
-
-1. Phân tích yêu cầu và chức năng của ứng dụng
-2. Thiết kế giao diện người dùng (UI)
-3. Lập trình các tính năng chính của ứng dụng
-4. Tích hợp các thành phần và thư viện cần thiết
-5. Kiểm thử ứng dụng trên thiết bị thật và giả lập
-6. Sửa lỗi và tối ưu hiệu năng ứng dụng
-7. Chuẩn bị nội dung và cấu trúc báo cáo
-8. Viết báo cáo hoàn chỉnh và trình bày kết quả
-
-Với giới hạn **2 bước/ngày**, kết quả AI thật xếp lịch:
-
-| Ngày | Bước |
-| --- | --- |
-| 12/12/2026 | Phân tích yêu cầu; thiết kế giao diện |
-| 13/12/2026 | Lập trình tính năng; tích hợp thành phần |
-| 14/12/2026 | Kiểm thử; sửa lỗi và tối ưu |
-| 15/12/2026 | Chuẩn bị nội dung/cấu trúc báo cáo |
-| 16/12/2026 | Viết và trình bày báo cáo |
-
-`AiLiveIntegrationTest` cũng chạy qua client và giao diện Android bằng backend/API thật: nhận bước, xác nhận lưu, yêu cầu kế hoạch, lưu kế hoạch, hoàn thành bước và mở Nhắc việc. Kết quả live riêng: **1 test đạt**. Bộ instrumentation thường dùng fake cho tính ổn định và bỏ qua test live nếu không truyền `realAi=true`.
-
-## Kết quả build và kiểm thử
-
-Lệnh build tổng hợp chạy trên emulator **Pixel 6 API 35**:
+Môi trường Android: Pixel 6 emulator. Lệnh build/test/lint cuối sau thay đổi app:
 
 ```sh
 ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:connectedDebugAndroidTest :app:lintDebug
+```
+
+- Build APK debug: thành công.
+- Android unit test: 24 đạt, 0 lỗi, 0 bỏ qua.
+- Android instrumentation mặc định: 42 test, 40 đạt, 0 lỗi, 2 bỏ qua. Hai test bị bỏ qua có điều kiện là `AiLiveIntegrationTest` (không bật gọi AI thật) và Auth Emulator test (đã chạy riêng).
+- Auth Emulator instrumentation riêng: 1 đạt, 0 lỗi, gồm luồng tài khoản và cô lập guest/UID.
+- Room migration: 4/4 test đạt trong instrumentation mặc định.
+- Lint: 0 lỗi; còn 2 cảnh báo rằng Gradle Wrapper/Firebase BoM có phiên bản mới hơn. Không nâng version tự động trong lượt rà soát để tránh thay đổi toolchain/dependency chưa cần thiết.
+
+Backend:
+
+```sh
 server/.venv/bin/python -m unittest discover -s server -p 'test_*.py' -v
 ```
 
-- Android debug APK/build: **BUILD SUCCESSFUL**.
-- Unit Android: **23 đạt, 0 lỗi, 0 bỏ qua**.
-- Instrumentation mặc định: **22 test, 21 đạt, 0 lỗi, 1 bỏ qua** (`AiLiveIntegrationTest` cần bật tường minh); luồng UI, v1/v2 migration và dữ liệu đều đạt.
-- Instrumentation live AI chạy riêng: **1 đạt**, không mock.
-- Backend unittest: **6 đạt, 0 lỗi**; gồm kết quả AI, ràng buộc kế hoạch, sửa một lần khi phản hồi thiếu và timeout.
-- Lint: **0 lỗi, 37 cảnh báo**. Báo cáo: `app/build/reports/lint-results-debug.html`.
-- Báo cáo test: `app/build/reports/tests/testDebugUnitTest/index.html` và `app/build/reports/androidTests/connected/debug/index.html`.
+- 23 test Auth, Firebase service, AI contract và sync contract đạt; 0 lỗi.
+- Sáu test Firestore bị bỏ qua trong lệnh tổng quát nếu emulator chưa chạy. Chạy riêng bằng lệnh emulator bên dưới; kết quả lần rà soát: 6 đạt, 0 lỗi.
 
-## Ảnh cần chụp bổ sung cho báo cáo
+```sh
+FIREBASE_CLI_DISABLE_UPDATE_CHECK=1 firebase emulators:exec --only firestore --project demo-study-sync \
+  "env FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 GCLOUD_PROJECT=demo-study-sync server/.venv/bin/python -m unittest discover -s server -p 'test_sync_emulator.py' -v"
+```
 
-1. Trang chủ đủ 5 khu vực, không có tên/mã thành viên.
-2. Danh sách môn và form tạo nhiệm vụ gồm môn, ưu tiên, hạn nộp, tùy chọn nhắc.
-3. Kết quả AI chia bước trước khi sửa; hộp thoại sau khi người dùng chỉnh; danh sách sau khi lưu.
-4. Hủy gợi ý bước và trạng thái cũ còn nguyên; trạng thái khi backend lỗi/mất mạng.
-5. Xem trước kế hoạch AI có ngày và bước; lịch cũ sau khi hủy; lịch mới sau khi xác nhận.
-6. Tiến độ 0%, 33%, 66% và 100%; một bước đã hoàn thành được thể hiện trong lịch.
-7. Tổng quan, lọc/tìm kiếm, nhóm nhiệm vụ sắp đến hạn và quá hạn.
-8. Nhắc việc khi được cấp quyền và khi bị từ chối; trang cài đặt notification channel.
-9. Dữ liệu trước/sau khi nâng cấp database hoặc mở lại ứng dụng sau khi hoàn thành một phần nhiệm vụ.
+Không chạy OpenAI live hoặc Firebase production. Vì vậy các test fake/Emulator không được coi là xác nhận dịch vụ live hay đồng bộ giữa hai điện thoại thật.
 
-Khi chụp, dùng dữ liệu giả và che thông báo/tên tài khoản trên thanh trạng thái. Không chụp `.env`, khóa API, màn hình terminal chứa biến môi trường hoặc thông tin thành viên.
+## Bước kiểm tra thủ công còn lại
+
+1. Nâng APK trên thiết bị có dữ liệu từ phiên bản cũ bằng cùng chữ ký/application ID; đối chiếu số lượng môn, nhiệm vụ, bước, quan hệ, kế hoạch và nhắc trước/sau.
+2. Dùng hai điện thoại hoặc emulator độc lập, một UID; đồng bộ, sửa khi offline, mở lại app rồi bật mạng và xác nhận máy còn lại nhận đúng một bản.
+3. Sửa cùng một nhiệm vụ trên hai thiết bị từ cùng version; xem xung đột, chọn bản và đồng bộ lại. Thử mất kết nối sau thao tác server được ghi.
+4. Khôi phục trên một cài đặt sạch hai lần; đối chiếu nội dung, tiến độ, hạn/kế hoạch và lịch nhắc mới; xác nhận guest và UID khác không bị lẫn.
+5. Trên thiết bị Android thật thử cấp/từ chối quyền thông báo, tắt channel, Doze, khởi động lại, force-stop/mở lại và chạm notification.
+6. Nếu cần chứng minh AI thật, cấu hình backend bằng key thử riêng và chủ động bật test live; xác nhận cả sửa/hủy preview lẫn phản hồi lỗi. Nhà cung cấp AI có thể tính phí.
+7. Kiểm tra trực quan màn hình nhỏ, font lớn, bàn phím và xoay màn hình; xác nhận không có màn hình/nút chưa triển khai.

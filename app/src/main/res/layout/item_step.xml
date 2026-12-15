@@ -44,7 +44,7 @@
                 android:contentDescription="@string/step_move_up"
                 android:focusable="true"
                 android:gravity="center"
-                android:text="↑"
+                android:text="@string/symbol_move_up"
                 android:textColor="@color/brand_primary"
                 android:textSize="20sp" />
 
@@ -57,7 +57,7 @@
                 android:contentDescription="@string/step_move_down"
                 android:focusable="true"
                 android:gravity="center"
-                android:text="↓"
+                android:text="@string/symbol_move_down"
                 android:textColor="@color/brand_primary"
                 android:textSize="20sp" />
 

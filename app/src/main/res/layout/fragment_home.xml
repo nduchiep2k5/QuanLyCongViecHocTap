@@ -3,8 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="@color/app_background">
+    android:orientation="vertical">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -15,18 +14,6 @@
         android:paddingTop="8dp"
         android:paddingEnd="14dp"
         android:paddingBottom="4dp">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/button_inbox"
-            style="@style/Widget.Material3.Button.TonalButton"
-            android:layout_width="wrap_content"
-            android:layout_height="48dp"
-            android:contentDescription="@string/inbox_title"
-            android:text="@string/inbox_title"
-            android:textAllCaps="false"
-            android:textSize="13sp"
-            app:icon="@android:drawable/ic_dialog_email"
-            app:iconSize="18dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/button_account"
@@ -116,6 +103,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
+                    android:baselineAligned="false"
                     android:orientation="horizontal">
 
                     <LinearLayout
@@ -129,7 +117,7 @@
                             android:id="@+id/count_subjects"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="0"
+                            android:text="@string/home_initial_count"
                             android:textColor="@color/brand_primary"
                             android:textSize="22sp"
                             android:fontFamily="sans-serif-medium" />
@@ -154,7 +142,7 @@
                             android:id="@+id/count_tasks"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="0"
+                            android:text="@string/home_initial_count"
                             android:textColor="@color/brand_primary"
                             android:textSize="22sp"
                             android:fontFamily="sans-serif-medium" />
@@ -179,7 +167,7 @@
                             android:id="@+id/count_steps"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="0"
+                            android:text="@string/home_initial_count"
                             android:textColor="@color/brand_primary"
                             android:textSize="22sp"
                             android:fontFamily="sans-serif-medium" />
@@ -204,7 +192,7 @@
                             android:id="@+id/count_plan_entries"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="0"
+                            android:text="@string/home_initial_count"
                             android:textColor="@color/brand_primary"
                             android:textSize="22sp"
                             android:fontFamily="sans-serif-medium" />
@@ -265,7 +253,7 @@
                     android:layout_height="44dp"
                     android:background="@drawable/bg_number_badge"
                     android:gravity="center"
-                    android:text="01"
+                    android:text="@string/home_section_number_subjects"
                     android:textColor="@color/brand_primary"
                     android:fontFamily="sans-serif-medium"
                     android:textSize="14sp" />
@@ -298,7 +286,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:text="›"
+                    android:text="@string/symbol_chevron"
                     android:textColor="@color/muted"
                     android:textSize="26sp" />
             </LinearLayout>
@@ -330,7 +318,7 @@
                     android:layout_height="44dp"
                     android:background="@drawable/bg_number_badge"
                     android:gravity="center"
-                    android:text="02"
+                    android:text="@string/home_section_number_tasks"
                     android:textColor="@color/brand_primary"
                     android:fontFamily="sans-serif-medium"
                     android:textSize="14sp" />
@@ -363,7 +351,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:text="›"
+                    android:text="@string/symbol_chevron"
                     android:textColor="@color/muted"
                     android:textSize="26sp" />
             </LinearLayout>
@@ -395,7 +383,7 @@
                     android:layout_height="44dp"
                     android:background="@drawable/bg_number_badge"
                     android:gravity="center"
-                    android:text="03"
+                    android:text="@string/home_section_number_progress"
                     android:textColor="@color/brand_primary"
                     android:fontFamily="sans-serif-medium"
                     android:textSize="14sp" />
@@ -428,7 +416,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:text="›"
+                    android:text="@string/symbol_chevron"
                     android:textColor="@color/muted"
                     android:textSize="26sp" />
             </LinearLayout>
@@ -460,7 +448,7 @@
                     android:layout_height="44dp"
                     android:background="@drawable/bg_number_badge"
                     android:gravity="center"
-                    android:text="04"
+                    android:text="@string/home_section_number_plan"
                     android:textColor="@color/brand_primary"
                     android:fontFamily="sans-serif-medium"
                     android:textSize="14sp" />
@@ -493,7 +481,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:text="›"
+                    android:text="@string/symbol_chevron"
                     android:textColor="@color/muted"
                     android:textSize="26sp" />
             </LinearLayout>
@@ -524,7 +512,7 @@
                     android:layout_height="44dp"
                     android:background="@drawable/bg_number_badge"
                     android:gravity="center"
-                    android:text="05"
+                    android:text="@string/home_section_number_reminders"
                     android:textColor="@color/brand_primary"
                     android:fontFamily="sans-serif-medium"
                     android:textSize="14sp" />
@@ -557,7 +545,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:text="›"
+                    android:text="@string/symbol_chevron"
                     android:textColor="@color/muted"
                     android:textSize="26sp" />
             </LinearLayout>

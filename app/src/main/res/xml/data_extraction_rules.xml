@@ -5,21 +5,11 @@
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- Guest data and transfer claims can move; account databases and outboxes stay local. -->
+        <!-- Keep guest data and transfer claims portable; account databases stay local. -->
         <include domain="database" path="study_planner.db" />
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
     </cloud-backup>
     <device-transfer>
-        <!-- Account databases, profile selection, notification state and WorkManager stay local. -->
+        <!-- Do not transfer account databases, selected UID, device reminders or WorkManager. -->
         <include domain="database" path="study_planner.db" />
     </device-transfer>
-    <!--
-    <device-transfer>
-        <include .../>
-        <exclude .../>
-    </device-transfer>
-    -->
 </data-extraction-rules>

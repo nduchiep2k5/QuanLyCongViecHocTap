@@ -5,11 +5,11 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.room.withTransaction
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -49,7 +49,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
             val intent = Intent(applicationContext, MainActivity::class.java)
                 .putExtra("open_reminders", true)
                 .putExtra("profileKey", profile.storageKey)
-                .setData(Uri.parse("quanlyhoctap://reminder/${profile.storageKey}/${task.id}"))
+                .setData("quanlyhoctap://reminder/${profile.storageKey}/${task.id}".toUri())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             val requestCode = profile.storageKey.hashCode() xor task.id.hashCode()
             val pending = PendingIntent.getActivity(applicationContext, requestCode, intent,
