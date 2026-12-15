@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // All study-data access goes through FastAPI, which verifies the Firebase
+    // UID and checks each object relationship before using the Admin SDK.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from openai import APIError, AsyncOpenAI
 from pydantic import BaseModel, Field, field_validator, model_validator
+from sync_api import create_sync_router
 
 from firebase_services import (
     FirebaseConfigurationError,
@@ -234,6 +235,7 @@ async def current_user(
 
 
 app.include_router(auth_router)
+app.include_router(create_sync_router(require_authenticated_identity))
 
 
 @app.post("/ai/task-breakdown", response_model=BreakdownResponse)

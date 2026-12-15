@@ -29,6 +29,17 @@ class FirebaseAuthRouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(401, response.status_code)
         self.assertEqual("Bearer", response.headers.get("www-authenticate"))
 
+    async def test_sync_routes_require_the_same_authenticated_identity(self):
+        main.app.state.firebase = None
+        pull = await self.request("GET", "/v1/sync/pull")
+        push = await self.request(
+            "POST", "/v1/sync/push", json={"operations": []}
+        )
+        self.assertEqual(401, pull.status_code)
+        self.assertEqual(401, push.status_code)
+        self.assertEqual("Bearer", pull.headers.get("www-authenticate"))
+        self.assertEqual("Bearer", push.headers.get("www-authenticate"))
+
     async def test_me_returns_only_uid_from_verified_claims(self):
         services = Mock()
         services.verify_id_token.return_value = {

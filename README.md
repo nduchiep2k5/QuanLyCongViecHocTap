@@ -21,6 +21,10 @@ Mở **Quản lý học tập** trên máy ảo. APK: `app/build/outputs/apk/deb
 
 Trong Firebase Console, đăng ký ứng dụng Android với application ID `com.example.quanlycongviechoctap`, tải `google-services.json` rồi đặt tại `app/google-services.json`. Bật **Authentication → Sign-in method → Email/Password**. File này là cấu hình client Firebase; tuyệt đối không đặt service-account private key vào đây hoặc vào APK. Bản cũ vẫn mở ở chế độ khách. Tài liệu cấu hình và kiểm thử Emulator nằm ở [docs/firebase-auth.md](docs/firebase-auth.md).
 
+### API đồng bộ cá nhân (P03)
+
+Hợp đồng `/v1/sync/push` và `/v1/sync/pull`, giới hạn dữ liệu, quy tắc xung đột và cách chạy Firestore Emulator được ghi tại [docs/sync-api.md](docs/sync-api.md). P03 chỉ thêm API phía FastAPI; Android chưa tự đồng bộ cho đến bước P04. Backend dùng Firebase Admin SDK. Quy tắc Firestore trong `firestore.rules` chặn app client đọc/ghi trực tiếp; không deploy rules tự động.
+
 ### Chạy backend AI
 
 Yêu cầu Python 3.11 trở lên. Tạo môi trường một lần:

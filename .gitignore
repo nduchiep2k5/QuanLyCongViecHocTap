@@ -31,3 +31,4 @@ server/.pytest_cache/
 # Firebase CLI local emulator state and diagnostics
 .firebase/
 firebase-debug.log
+firestore-debug.log
