@@ -1,0 +1,58 @@
+<?xml version="1.0" ?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/dashboard_scroll" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+        <com.google.android.material.button.MaterialButton android:id="@+id/dashboard_back" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/section_back"/>
+        <TextView android:id="@+id/dashboard_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/dashboard_title" android:textSize="28sp" android:textColor="@color/ink"/>
+        <TextView android:id="@+id/dashboard_scope" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/dashboard_scope" android:textSize="14sp" android:textColor="@color/ink"/>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="false">
+            <com.google.android.material.card.MaterialCardView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_margin="4dp" app:cardCornerRadius="12dp" app:strokeColor="@color/line" app:strokeWidth="1dp" app:cardElevation="0dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="12dp">
+                    <TextView android:id="@+id/dashboard_pending_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/dashboard_pending" android:textSize="14sp" android:textColor="@color/ink"/>
+                    <TextView android:id="@+id/dashboard_pending" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="28sp" android:textColor="@color/brand_primary" android:accessibilityLiveRegion="polite"/>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            <com.google.android.material.card.MaterialCardView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_margin="4dp" app:cardCornerRadius="12dp" app:strokeColor="@color/line" app:strokeWidth="1dp" app:cardElevation="0dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="12dp">
+                    <TextView android:id="@+id/dashboard_completed_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/dashboard_completed" android:textSize="14sp" android:textColor="@color/ink"/>
+                    <TextView android:id="@+id/dashboard_completed" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="28sp" android:textColor="@color/brand_primary" android:accessibilityLiveRegion="polite"/>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="false">
+            <com.google.android.material.card.MaterialCardView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_margin="4dp" app:cardCornerRadius="12dp" app:strokeColor="@color/line" app:strokeWidth="1dp" app:cardElevation="0dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="12dp">
+                    <TextView android:id="@+id/dashboard_upcoming_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/reminder_upcoming" android:textSize="14sp" android:textColor="@color/ink"/>
+                    <TextView android:id="@+id/dashboard_upcoming" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="28sp" android:textColor="@color/brand_primary" android:accessibilityLiveRegion="polite"/>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            <com.google.android.material.card.MaterialCardView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_margin="4dp" app:cardCornerRadius="12dp" app:strokeColor="@color/line" app:strokeWidth="1dp" app:cardElevation="0dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="12dp">
+                    <TextView android:id="@+id/dashboard_overdue_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/reminder_overdue" android:textSize="14sp" android:textColor="@color/ink"/>
+                    <TextView android:id="@+id/dashboard_overdue" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="28sp" android:textColor="@color/brand_primary" android:accessibilityLiveRegion="polite"/>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+        <com.google.android.material.button.MaterialButton android:id="@+id/dashboard_plan" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/dashboard_plan"/>
+        <TextView android:id="@+id/dashboard_empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/dashboard_no_data" android:textSize="14sp" android:textColor="@color/ink"/>
+        <com.google.android.material.button.MaterialButton android:id="@+id/dashboard_subjects" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/dashboard_subjects"/>
+        <com.google.android.material.button.MaterialButton android:id="@+id/dashboard_manage" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/dashboard_manage"/>
+        <TextView android:id="@+id/dashboard_nearest_heading" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/dashboard_nearest" android:textSize="20sp" android:textColor="@color/ink"/>
+        <TextView android:id="@+id/dashboard_nearest_hint" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/dashboard_nearest_hint" android:textSize="14sp" android:textColor="@color/ink"/>
+        <TextView android:id="@+id/dashboard_nearest_empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/dashboard_no_nearest" android:textSize="14sp" android:textColor="@color/ink"/>
+        <LinearLayout android:id="@+id/dashboard_nearest_list" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
+        <TextView android:id="@+id/dashboard_search_heading" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/dashboard_search_title" android:textSize="20sp" android:textColor="@color/ink"/>
+        <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:hint="@string/dashboard_query" app:boxBackgroundMode="outline" app:endIconMode="clear_text">
+            <com.google.android.material.textfield.TextInputEditText android:id="@+id/dashboard_query" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="text" android:singleLine="true" android:imeOptions="actionSearch"/>
+        </com.google.android.material.textfield.TextInputLayout>
+        <TextView android:id="@+id/dashboard_subject_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/task_subject_label" android:textSize="14sp" android:textColor="@color/ink"/>
+        <Spinner android:id="@+id/dashboard_subject_filter" android:layout_width="match_parent" android:layout_height="48dp" android:contentDescription="@string/task_subject_label"/>
+        <TextView android:id="@+id/dashboard_priority_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/task_priority_label" android:textSize="14sp" android:textColor="@color/ink"/>
+        <Spinner android:id="@+id/dashboard_priority_filter" android:layout_width="match_parent" android:layout_height="48dp" android:contentDescription="@string/task_priority_label"/>
+        <TextView android:id="@+id/dashboard_status_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/dashboard_status_label" android:textSize="14sp" android:textColor="@color/ink"/>
+        <Spinner android:id="@+id/dashboard_status_filter" android:layout_width="match_parent" android:layout_height="48dp" android:contentDescription="@string/dashboard_status_label"/>
+        <com.google.android.material.button.MaterialButton android:id="@+id/dashboard_clear" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/dashboard_clear"/>
+        <TextView android:id="@+id/dashboard_result_count" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/dashboard_search_title" android:textSize="18sp" android:textColor="@color/ink"/>
+        <TextView android:id="@+id/dashboard_no_results" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/dashboard_no_results" android:textSize="14sp" android:textColor="@color/ink"/>
+        <LinearLayout android:id="@+id/dashboard_results" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
+    </LinearLayout>
+</ScrollView>

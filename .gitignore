@@ -1,0 +1,37 @@
+*.iml
+.gradle
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+.kotlin/
+
+# Local AI credentials and Python environment
+server/.env
+server/.venv/
+server/__pycache__/
+server/**/__pycache__/
+server/.pytest_cache/
+
+# Firebase Admin service-account private key
+**/firebase-admin-key.json
+**/*firebase-admin*.json
+**/*service-account*.json
+
+# Firebase Android client configuration is supplied locally per Firebase project
+/app/google-services.json
+
+# Firebase CLI local emulator state and diagnostics
+.firebase/
+firebase-debug.log
+firestore-debug.log

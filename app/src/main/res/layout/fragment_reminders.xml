@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="22dp">
+<TextView android:id="@+id/reminders_back" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:gravity="center_vertical" android:text="@string/section_back" android:textSize="16sp" />
+<TextView android:id="@+id/reminders_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:gravity="center_vertical" android:text="@string/section_reminders_title" android:textSize="28sp" />
+<TextView android:id="@+id/reminders_help" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:gravity="center_vertical" android:text="@string/reminder_help" android:textSize="14sp" />
+<TextView android:id="@+id/reminders_timing" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:gravity="center_vertical" android:text="@string/reminder_timing_help" android:textSize="14sp" />
+<TextView android:id="@+id/reminders_permission_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:gravity="center_vertical" android:text="@string/reminder_permission_disabled" android:textSize="14sp" />
+
+<com.google.android.material.button.MaterialButton android:id="@+id/reminders_permission" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/reminder_permission_action" />
+<com.google.android.material.button.MaterialButton android:id="@+id/reminders_edit" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/reminder_edit" />
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="@string/reminder_upcoming" android:textSize="22sp" />
+<LinearLayout android:id="@+id/reminders_upcoming" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="@string/reminder_overdue" android:textSize="22sp" />
+<LinearLayout android:id="@+id/reminders_overdue" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+</LinearLayout></ScrollView>
