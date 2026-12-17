@@ -20,6 +20,42 @@ Tài khoản nằm trên thanh đầu trang, không phải lựa chọn thứ s�
 
 Không có chức năng nhóm, hộp thư, FCM, Cloud Functions hoặc Cloud Storage. App Android chỉ tích hợp Firebase Authentication; Firestore chỉ được gọi từ backend qua Admin SDK. Không dùng Firebase SDK phía app để đọc/ghi Firestore.
 
+## Cài đặt và cấu hình Firebase
+
+Dùng **cùng một dự án Firebase** cho Android, Authentication, Firestore và FastAPI. Nếu chỉ cần build ứng dụng hoặc thử đăng nhập, hoàn thành bước 1 rồi chuyển đến [Mở và chạy Android](#mở-và-chạy-android). Để đồng bộ và khôi phục dữ liệu, làm thêm bước 2 và 3 rồi [chạy backend](#chạy-backend).
+
+### 1. Kết nối Android và bật đăng nhập bằng email
+
+1. Mở [Firebase Console](https://console.firebase.google.com/), tạo project mới hoặc chọn project của nhóm. Ghi lại **Project ID** trong **Project settings → General** để đối chiếu khi cấu hình backend.
+2. Chọn **Add app → Android**, nhập chính xác `com.example.quanlycongviechoctap` vào **Android package name** rồi chọn **Register app**. Giá trị này phải khớp với `applicationId` trong [app/build.gradle.kts](app/build.gradle.kts). Nếu ứng dụng đã đăng ký, chọn ứng dụng đó trong **Project settings → General → Your apps**.
+3. Tải `google-services.json` và đặt tại **`app/google-services.json`**, cùng thư mục với `app/build.gradle.kts`. Git bỏ qua file này nên mỗi máy cần có bản riêng trước khi build, kể cả khi dùng chế độ khách.
+4. Mở **Authentication**, nhấn **Get started** nếu đây là lần đầu thiết lập. Trong **Sign-in method**, chọn **Email/Password**, bật đăng nhập bằng email và mật khẩu rồi nhấn **Save**.
+
+Dự án đã khai báo plugin Google Services, Firebase BoM và Firebase Authentication. Gradle sẽ tải các thư viện khi đồng bộ dự án. Xem [cấu hình Firebase cho Android](https://firebase.google.com/docs/android/setup) và [đăng nhập bằng mật khẩu](https://firebase.google.com/docs/auth/android/password-auth).
+
+### 2. Tạo Cloud Firestore
+
+1. Trong Firebase Console, mở **Firestore Database → Create database**. Chọn **Standard edition**, giữ ID `(default)`, chọn khu vực lưu dữ liệu và **Production mode**. Nếu project đã có cơ sở dữ liệu `(default)`, dùng lại cơ sở dữ liệu này.
+2. Mở tab **Rules** và đối chiếu với [firestore.rules](firestore.rules). Với project dành riêng cho ứng dụng này, nếu cần cập nhật, dán nội dung file rồi chọn **Publish**. Dự án không tự triển khai rules.
+
+Quy tắc này chặn mọi thao tác đọc/ghi trực tiếp từ ứng dụng khách. **Không ghi đè rules nếu có ứng dụng khác dùng chung project.** FastAPI xác minh UID rồi truy cập Firestore qua Admin SDK bằng quyền IAM. Firestore tự tạo các collection khi backend ghi dữ liệu lần đầu. Xem [hướng dẫn tạo Firestore](https://firebase.google.com/docs/firestore/quickstart) và [API đồng bộ](docs/sync-api.md).
+
+### 3. Cấp quyền cho FastAPI
+
+1. Mở [Google Cloud Console → IAM & Admin → Service Accounts](https://console.cloud.google.com/iam-admin/serviceaccounts), chọn đúng **Project ID** ở bước 1 và chọn **Create service account** để tạo tài khoản dịch vụ riêng cho FastAPI.
+2. Cấp hai vai trò sau cho tài khoản dịch vụ ở cấp project.
+   - [Firebase Authentication Viewer](https://docs.cloud.google.com/iam/docs/roles-permissions/firebaseauth) (`roles/firebaseauth.viewer`) cho phép [backend](server/firebase_services.py) đọc trạng thái tài khoản để kiểm tra xem token có bị thu hồi hay không (`check_revoked=True`).
+   - [Cloud Datastore User](https://docs.cloud.google.com/iam/docs/roles-permissions/firestore) (`roles/datastore.user`) cho phép đọc và ghi dữ liệu đồng bộ trong Firestore.
+3. Mở tài khoản vừa tạo, chọn **Keys → Add key → Create new key → JSON → Create**. Lưu [khóa JSON](https://docs.cloud.google.com/iam/docs/keys-create-delete) bên ngoài thư mục dự án, ví dụ `~/firebase-secrets/firebase-admin-key.json`. Ở phần [Chạy backend](#chạy-backend), dùng đường dẫn này cho `GOOGLE_APPLICATION_CREDENTIALS`.
+
+**Chỉ dùng khóa riêng của tài khoản dịch vụ trên backend.** Không chép khóa vào `app/`, đóng gói trong APK hay commit lên Git. [Firebase API key](https://firebase.google.com/docs/projects/api-keys) trong `google-services.json` dùng để nhận diện project khi ứng dụng gọi Firebase. Giữ giới hạn API phù hợp và không commit cấu hình riêng của lớp.
+
+### Firestore và giới hạn Spark
+
+[Hạn mức miễn phí của Firestore](https://firebase.google.com/docs/firestore/quotas) áp dụng cho một cơ sở dữ liệu mỗi dự án, gồm 1 GiB lưu trữ, 50.000 lượt đọc/ngày, 20.000 lượt ghi/ngày, 20.000 lượt xóa/ngày và 10 GiB truyền dữ liệu ra/tháng. Khi vượt hạn mức ngày, Firestore có thể từ chối yêu cầu đến kỳ tiếp theo.
+
+[Gói Spark](https://firebase.google.com/docs/projects/billing/firebase-pricing-plans) không bao gồm máy chủ FastAPI. Chi phí vận hành máy chủ và sử dụng OpenAI được tính riêng.
+
 ## Mở và chạy Android
 
 1. Mở Android Studio → **Open** → chọn thư mục chứa `settings.gradle.kts`, chờ Gradle Sync.
@@ -34,22 +70,6 @@ Không có chức năng nhóm, hộp thư, FCM, Cloud Functions hoặc Cloud Sto
 
 APK debug: `app/build/outputs/apk/debug/app-debug.apk`. Khi nâng cấp bản cài, dùng cùng application ID và chữ ký, dùng `adb install -r` hoặc Run; không gỡ ứng dụng hay xóa dữ liệu nếu cần giữ Room.
 
-## Firebase: Authentication và Firestore
-
-### Android Authentication
-
-Trong Firebase Console, đăng ký Android app với application ID `com.example.quanlycongviechoctap`, bật **Authentication → Sign-in method → Email/Password**, tải cấu hình và đặt tại `app/google-services.json`. File này được Git bỏ qua và cần cung cấp riêng trên mỗi máy. Hướng dẫn Auth Emulator và backend xác thực ở [docs/firebase-auth.md](docs/firebase-auth.md).
-
-Firebase API key trong cấu hình Android là mã nhận diện project, không thay thế xác thực và không phải bí mật như service-account key. Giới hạn key theo API/project phù hợp; quyền truy cập dữ liệu dựa vào Firebase Auth, IAM và Firestore Security Rules. Xem [Firebase API key guidance](https://firebase.google.com/docs/projects/api-keys). Không commit cấu hình project riêng của lớp.
-
-### Firestore và giới hạn Spark
-
-Tạo một Firestore database mặc định trong cùng Firebase project. Backend cần service account tối thiểu có vai trò `Cloud Datastore User` (`roles/datastore.user`); giữ JSON ngoài repository và cấp đường dẫn bằng `GOOGLE_APPLICATION_CREDENTIALS`. Rules tại [firestore.rules](firestore.rules) từ chối truy cập trực tiếp từ client; FastAPI Admin SDK kiểm tra UID và bỏ qua Security Rules. Không deploy rules tự động. Hợp đồng, giới hạn payload và emulator test nằm tại [docs/sync-api.md](docs/sync-api.md).
-
-Luồng sử dụng Firebase hiện tại chỉ cần Email/Password Authentication và một Firestore database mặc định, phù hợp với các quota không phí của Spark trong phạm vi giới hạn hiện hành: một database, 1 GiB lưu trữ, 50.000 lượt đọc/ngày, 20.000 lượt ghi/ngày, 20.000 lượt xóa/ngày và 10 GiB truyền dữ liệu ra/tháng. Quota Firestore được đặt lại theo ngày; khi vượt quota, request có thể bị từ chối cho tới chu kỳ tiếp theo. Xem [Firebase pricing plans](https://firebase.google.com/docs/projects/billing/firebase-pricing-plans) và [Firestore quotas](https://firebase.google.com/docs/firestore/quotas).
-
-Spark không host FastAPI. Máy chủ FastAPI, dịch vụ OpenAI và chi phí vận hành ngoài Firebase (nếu có) được tính riêng. Dự án không triển khai Cloud Functions, Cloud Storage hay FCM.
-
 ## Chạy backend
 
 Yêu cầu Python 3.11 trở lên. Từ thư mục gốc:
@@ -59,10 +79,16 @@ cd server
 python3 -m venv .venv
 source .venv/bin/activate       # Windows: .venv\Scripts\activate
 python -m pip install -r requirements.txt
-cp .env.example .env            # Windows: copy .env.example .env
+cp -n .env.example .env         # Windows: nếu chưa có .env, chạy copy .env.example .env
 ```
 
-Trong `server/.env`, cấu hình `OPENAI_API_KEY` và `OPENAI_MODEL` để dùng AI; cấu hình `GOOGLE_APPLICATION_CREDENTIALS` trỏ đến service-account JSON ở ngoài repo để dùng Firebase Admin. Không đưa OpenAI key, Firebase ID token, mật khẩu hoặc service-account private key vào Android, Git hay log. Khi thiếu cấu hình Firebase, backend vẫn khởi động nhưng endpoint cần Firebase báo lỗi cấu hình.
+Lệnh `pip install` ở trên đã cài Firebase Admin SDK từ [server/requirements.txt](server/requirements.txt). Trong `server/.env`, chỉnh đường dẫn cho khớp với nơi lưu khóa JSON ở bước 3.
+
+```dotenv
+GOOGLE_APPLICATION_CREDENTIALS=~/firebase-secrets/firebase-admin-key.json
+```
+
+Khi dùng Firebase thật, bỏ khai báo `FIREBASE_AUTH_EMULATOR_HOST` và `FIRESTORE_EMULATOR_HOST` trong cả `.env` và môi trường chạy FastAPI. Chỉ cần cấu hình `OPENAI_API_KEY` và `OPENAI_MODEL` khi dùng tính năng AI. Không đưa OpenAI key, Firebase ID token, mật khẩu hoặc khóa riêng vào Android, Git hay log.
 
 Khởi chạy backend từ thư mục `server`:
 
@@ -73,7 +99,20 @@ set +a
 uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
-Kiểm tra `GET /health` bằng `curl http://127.0.0.1:8000/health`. Trên Android Emulator, chạy `adb reverse tcp:8000 tcp:8000`; bản debug mặc định gọi `http://127.0.0.1:8000`. Có thể đặt URL debug bằng `-PaiBaseUrl=http://127.0.0.1:8000`. Bản release bắt buộc HTTPS qua `-PreleaseAiBaseUrl=https://...`. Chỉ bật `ALLOW_LOOPBACK_GUEST_AI=true` cho backend demo bind vào loopback.
+Bản debug mặc định gọi `http://127.0.0.1:8000`. Có thể đặt URL debug bằng `-PaiBaseUrl=http://127.0.0.1:8000`. Bản release bắt buộc HTTPS qua `-PreleaseAiBaseUrl=https://...`. Chỉ bật `ALLOW_LOOPBACK_GUEST_AI=true` cho backend demo bind vào loopback.
+
+### Kiểm tra kết nối Firebase
+
+Mở terminal khác trên máy chạy FastAPI. Khi Android Emulator đang chạy, kiểm tra backend và chuyển tiếp cổng cho ứng dụng debug.
+
+```sh
+curl http://127.0.0.1:8000/health
+adb reverse tcp:8000 tcp:8000
+```
+
+1. Kiểm tra phản hồi có `"firebase_admin_initialized": true`. Nếu là `false`, kiểm tra đường dẫn và quyền đọc file khóa, nạp lại `.env` rồi khởi động lại FastAPI. Giá trị `true` chỉ xác nhận SDK đã khởi tạo.
+2. Trong ứng dụng, mở **Tài khoản → Chưa có tài khoản? Đăng ký** và tạo tài khoản thử. Kiểm tra email vừa đăng ký trong **Authentication → Users** trên Firebase Console.
+3. Khi đã đăng nhập, thêm một môn học rồi chọn **Tài khoản → Đồng bộ ngay**. Đợi số thay đổi chờ gửi về 0 và kiểm tra môn vừa tạo trong **Firestore Database → Data** tại `syncUsers/{uid}/subjects`. Nếu đăng nhập được nhưng đồng bộ lỗi, đối chiếu Project ID của hai file JSON và kiểm tra lại quyền IAM ở bước 3.
 
 ## Lưu trữ, đồng bộ và khôi phục
 
@@ -99,7 +138,11 @@ Chạy từ thư mục gốc:
 server/.venv/bin/python -m unittest discover -s server -p 'test_*.py' -v
 ```
 
-Firestore integration dùng Emulator, không dùng project production:
+### Kiểm thử với Firebase Emulator
+
+Nếu dùng Node.js và npm, cài [Firebase CLI](https://firebase.google.com/docs/cli) bằng `npm install -g firebase-tools` rồi kiểm tra bằng `firebase --version`. Dự án đã có [firebase.json](firebase.json) với cổng `9099` cho Authentication và `8080` cho Firestore. Không cần chạy lại `firebase init`.
+
+Chạy kiểm thử tích hợp Firestore với project giả lập `demo-study-sync` từ thư mục gốc.
 
 ```sh
 FIREBASE_CLI_DISABLE_UPDATE_CHECK=1 firebase emulators:exec --only firestore --project demo-study-sync \
